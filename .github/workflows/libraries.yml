@@ -54,7 +54,7 @@ jobs:
           cp _wasmer/LICENSE dist/
           tar czf wasmer-windows-amd64-v8.tar.gz -C dist lib LICENSE
           ls -la wasmer-windows-amd64-v8.tar.gz
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Test
