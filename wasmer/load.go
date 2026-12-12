@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"sync"
 
@@ -35,14 +36,31 @@ const LibraryPathEnv = "WASMER_PURE_GO_LIB"
 // Loading never panics. If the library cannot be found or opened the bound
 // variables stay nil and `LoadError` reports why. Until `LoadError` has been
 // called every bound function is nil.
+//
+// Some symbols are optional, those of features that a library may lack:
+// Wasmer's V8 backend, which the Windows library uses, has no middlewares
+// and no NaN canonicalization. A missing optional symbol is bound to a
+// function that panics, saying so.
 
 type symbol struct {
 	fptr any
 	name string
 }
 
+// optionalSymbols are the symbols that a library may lack.
+var optionalSymbols = map[string]bool{
+	"wasm_config_push_middleware":          true,
+	"wasm_config_sys_canonicalize_nans":    true,
+	"wasmer_metering_as_middleware":        true,
+	"wasmer_metering_get_remaining_points": true,
+	"wasmer_metering_new":                  true,
+	"wasmer_metering_points_are_exhausted": true,
+	"wasmer_metering_set_remaining_points": true,
+}
+
 var (
 	symbols  []symbol
+	missing  = map[string]bool{} // optional symbols the library lacks
 	libPath  string
 	loadOnce = sync.OnceValue(load)
 
@@ -113,11 +131,15 @@ func load() error {
 		return fmt.Errorf("wasmer: failed to open %s: %w", path, err)
 	}
 
-	var missing []string
+	var missingRequired []string
 	for _, s := range symbols {
 		addr, err := lookupSymbol(handle, s.name)
 		if err != nil || addr == 0 {
-			missing = append(missing, s.name)
+			if optionalSymbols[s.name] {
+				stubSymbol(s, path)
+				continue
+			}
+			missingRequired = append(missingRequired, s.name)
 			continue
 		}
 		if raw, ok := s.fptr.(*uintptr); ok {
@@ -128,11 +150,27 @@ func load() error {
 	}
 
 	libPath = path
-	if len(missing) > 0 {
-		return fmt.Errorf("wasmer: %s is missing symbols %v", path, missing)
+	if len(missingRequired) > 0 {
+		return fmt.Errorf("wasmer: %s is missing symbols %v", path, missingRequired)
 	}
 
 	return nil
+}
+
+// stubSymbol binds the function variable of the optional symbol s, which the
+// library at path lacks, to a function that panics.
+func stubSymbol(s symbol, path string) {
+	missing[s.name] = true
+	fn := reflect.ValueOf(s.fptr).Elem()
+	msg := fmt.Sprintf("wasmer: %s does not have %s: this feature is not available with this library", path, s.name)
+	fn.Set(reflect.MakeFunc(fn.Type(), func([]reflect.Value) []reflect.Value {
+		panic(newErrorWith(msg))
+	}))
+}
+
+// hasSymbol reports whether the loaded library has the optional symbol name.
+func hasSymbol(name string) bool {
+	return LoadError() == nil && !missing[name]
 }
 
 // resolveLibrary returns the path of the shared library to load: the one set

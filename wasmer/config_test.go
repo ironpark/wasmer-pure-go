@@ -43,6 +43,9 @@ func TestConfig(t *testing.T) {
 }
 
 func TestConfigForMetering(t *testing.T) {
+	if !IsMeteringAvailable() {
+		t.Skip("the library has no metering")
+	}
 	opmap := map[Opcode]uint32{
 		End:      1,
 		LocalGet: 1,
@@ -81,6 +84,9 @@ var meteringCost = purego.NewCallback(func(op uintptr) uintptr {
 })
 
 func TestConfigForMeteringFn(t *testing.T) {
+	if !IsMeteringAvailable() {
+		t.Skip("the library has no metering")
+	}
 	config := NewConfig().PushMeteringMiddlewarePtr(800000000, *(*unsafe.Pointer)(unsafe.Pointer(&meteringCost)))
 	engine := NewEngineWithConfig(config)
 	store := NewStore(engine)

@@ -1,9 +1,12 @@
 name: Libraries
 
-# Builds Wasmer C API libraries that Wasmer's releases don't have. Since
-# Wasmer 7.3 its compilers don't support Windows, and Wasmer releases only a
-# headless library for Windows, which cannot compile modules. This builds one
-# with the V8 backend instead.
+# Builds the Wasmer C API libraries that Wasmer's releases don't have, and
+# publishes them as the release lib-wasmer-<version> of this repository, where
+# `go run ./gen update` takes them from.
+#
+# Since Wasmer 7.3 its compilers don't support Windows, and Wasmer releases
+# only a headless library for Windows, which cannot compile modules. The
+# windows/amd64 library is built with the V8 backend instead.
 
 on:
   workflow_dispatch:
@@ -11,6 +14,13 @@ on:
       wasmer:
         description: Wasmer release
         default: v7.6.0
+      publish:
+        description: Publish the libraries
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   windows-amd64-v8:
@@ -35,24 +45,33 @@ jobs:
         run: |
           export LIBCLANG_PATH="C:/Program Files/LLVM/bin"
           export PATH="/c/Program Files/LLVM/bin:$PATH"
-          which llvm-objcopy clang
           cargo build --manifest-path lib/c-api/Cargo.toml --release \
             --no-default-features --features wat,v8-default,wasi --locked
-          ls -la target/release/wasmer.dll
-      - name: List exports
-        run: dumpbin //exports _wasmer/target/release/wasmer.dll | grep -oE '\b(wasm|wasmer|wasi|wat2wasm)[a-z0-9_]*$' | sort > exports.txt; wc -l exports.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wasmer-windows-amd64-v8
-          path: |
-            _wasmer/target/release/wasmer.dll
-            exports.txt
+      - name: Package
+        run: |
+          mkdir -p dist/lib
+          cp _wasmer/target/release/wasmer.dll dist/lib/
+          cp _wasmer/LICENSE dist/
+          tar czf wasmer-windows-amd64-v8.tar.gz -C dist lib LICENSE
+          ls -la wasmer-windows-amd64-v8.tar.gz
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - name: Test
-        continue-on-error: true
-        run: go test -tags wasmer_noembed -count=1 ./wasmer
+        run: go test -tags wasmer_noembed -count=1 ./...
         env:
           CGO_ENABLED: '0'
-          WASMER_PURE_GO_LIB: ${{ github.workspace }}/_wasmer/target/release/wasmer.dll
+          WASMER_PURE_GO_LIB: ${{ github.workspace }}/dist/lib/wasmer.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasmer-windows-amd64-v8
+          path: wasmer-windows-amd64-v8.tar.gz
+      - name: Publish
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: lib-wasmer-${{ inputs.wasmer }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Wasmer ${{ inputs.wasmer }} libraries" \
+            --notes "Wasmer ${{ inputs.wasmer }} C API libraries that Wasmer does not release, built by .github/workflows/libraries.yml. go run ./gen update embeds them."
+          gh release upload "$TAG" wasmer-windows-amd64-v8.tar.gz --clobber

@@ -94,3 +94,12 @@ func TestSetLibraryPathAfterLoad(t *testing.T) {
 	// Asking for the current state again is not an error.
 	require.NoError(t, SetLibraryPath(libOverride))
 }
+
+func TestOptionalSymbolStub(t *testing.T) {
+	var fn func(int32) int32
+	stubSymbol(symbol{fptr: &fn, name: "wasmer_test_missing"}, "libtest")
+	t.Cleanup(func() { delete(missing, "wasmer_test_missing") })
+
+	require.False(t, hasSymbol("wasmer_test_missing"))
+	require.PanicsWithError(t, "wasmer: libtest does not have wasmer_test_missing: this feature is not available with this library", func() { fn(1) })
+}

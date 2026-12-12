@@ -73,7 +73,11 @@ func updatePlatform(p platform, version, embedded, include string) error {
 		return p.name() == headersFrom && strings.HasPrefix(name, "include/") &&
 			strings.HasSuffix(name, ".h")
 	}
-	if err := readTarGz(fmt.Sprintf("%s/%s/%s", releaseURL, version, name), keep, files); err != nil {
+	url := fmt.Sprintf("%s/%s/%s", releaseURL, version, name)
+	if p.url != "" {
+		url = fmt.Sprintf(p.url, version)
+	}
+	if err := readTarGz(url, keep, files); err != nil {
 		return err
 	}
 

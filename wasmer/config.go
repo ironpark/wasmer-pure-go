@@ -213,11 +213,21 @@ func (self *Config) UseFeatures(features *Features) *Config {
 }
 
 // CanonicalizeNaNs sets whether NaNs produced by floating-point operations
-// are canonicalized, for deterministic execution.
+// are canonicalized, for deterministic execution. It panics with the V8
+// backend, which the Windows library uses.
 func (self *Config) CanonicalizeNaNs(enable bool) *Config {
 	wasm_config_sys_canonicalize_nans(self.inner(), enable)
 
 	return self
+}
+
+// IsMeteringAvailable reports whether the loaded Wasmer library has the
+// metering middleware of PushMeteringMiddleware and GetRemainingPoints. The
+// library of the V8 backend, used on Windows, has no middlewares.
+func IsMeteringAvailable() bool {
+	mustLoad()
+
+	return hasSymbol("wasmer_metering_new")
 }
 
 // opCodeMap holds the costs of the first map passed to

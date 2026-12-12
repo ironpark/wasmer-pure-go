@@ -9,7 +9,7 @@ jobs:
   test:
     strategy:
       matrix:
-        platform: [ubuntu-latest, ubuntu-24.04-arm]
+        platform: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +17,8 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test
+        # -race needs cgo, which needs gcc on Windows.
+        if: runner.os != 'Windows'
         run: go test ./... -race -count=1
       - name: Test without cgo
         run: go test ./... -count=1
