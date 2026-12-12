@@ -24,7 +24,7 @@ func TestV8TrapPrefix(t *testing.T) {
 		"wasm-c-api trap: Uncaught RuntimeError: unreachable": "unreachable",
 		"wasm-c-api trap: Uncaught Error: oops":               "oops",
 		"wasm-c-api trap: divide by zero":                     "divide by zero",
-		"unreachable":                                          "unreachable",
+		"unreachable":                                         "unreachable",
 	} {
 		assert.Equal(t, want, v8TrapPrefix.ReplaceAllString(in, ""))
 	}

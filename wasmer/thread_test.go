@@ -14,8 +14,7 @@ func TestPinSymbol(t *testing.T) {
 	startPinnedThread()
 
 	nested := currentThreadID
-	var fn func(int) (uint64, int)
-	fn = func(n int) (uint64, int) {
+	fn := func(n int) (uint64, int) {
 		if n < 0 {
 			panic("negative")
 		}
