@@ -154,6 +154,16 @@ func load() error {
 		return fmt.Errorf("wasmer: %s is missing symbols %v", path, missingRequired)
 	}
 
+	// See "Thread affinity".
+	if pinnable() && wasmer_is_backend_available(c_V8) {
+		startPinnedThread()
+		for _, s := range symbols {
+			if !missing[s.name] {
+				pinSymbol(s)
+			}
+		}
+	}
+
 	return nil
 }
 

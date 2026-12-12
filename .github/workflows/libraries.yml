@@ -40,6 +40,10 @@ jobs:
       - name: Delete Git's link.exe, which shadows MSVC's
         run: rm /usr/bin/link.exe
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: _wasmer
+          key: ${{ inputs.wasmer }}
       - name: Build the C API with V8
         working-directory: _wasmer
         run: |

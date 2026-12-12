@@ -1,4 +1,4 @@
-//go:build wasmer_noembed || !((darwin && arm64) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build wasmer_noembed || !((darwin && arm64) || (linux && (amd64 || arm64)))
 
 package embedded
 
