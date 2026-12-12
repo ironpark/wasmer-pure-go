@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+rust-version = "1.91"
+members = [
+    "bindgen",
+    "fixtures",
+    "fixtures/errors",
+    "fixtures/destroy",
+    "fixtures/objects",
+    "fixtures/name-case",
+    "fixtures/regressions/*"
+]
+
+[workspace.dependencies]
+uniffi = "0.32.0"
+uniffi_testing = "0.32.0"
+uniffi_macros = "0.32.0"
+uniffi_build = { version = "0.32.0", features=["builtin-bindgen"] }
+uniffi_bindgen = "0.32.0"
+uniffi_meta = "0.32.0"
+uniffi_udl = "0.32.0"

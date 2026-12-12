@@ -1,0 +1,2 @@
+[defaults.bindings.go]
+purego_module = "github.com/ironpark/wasmer-pure-go/internal/purego"
