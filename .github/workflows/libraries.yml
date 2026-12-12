@@ -1,0 +1,58 @@
+name: Libraries
+
+# Builds Wasmer C API libraries that Wasmer's releases don't have. Since
+# Wasmer 7.3 its compilers don't support Windows, and Wasmer releases only a
+# headless library for Windows, which cannot compile modules. This builds one
+# with the V8 backend instead.
+
+on:
+  workflow_dispatch:
+    inputs:
+      wasmer:
+        description: Wasmer release
+        default: v7.6.0
+
+jobs:
+  windows-amd64-v8:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: wasmerio/wasmer
+          ref: ${{ inputs.wasmer }}
+          path: _wasmer
+          submodules: true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Delete Git's link.exe, which shadows MSVC's
+        run: rm /usr/bin/link.exe
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the C API with V8
+        working-directory: _wasmer
+        run: |
+          export LIBCLANG_PATH="C:/Program Files/LLVM/bin"
+          export PATH="/c/Program Files/LLVM/bin:$PATH"
+          which llvm-objcopy clang
+          cargo build --manifest-path lib/c-api/Cargo.toml --release \
+            --no-default-features --features wat,v8-default,wasi --locked
+          ls -la target/release/wasmer.dll
+      - name: List exports
+        run: dumpbin //exports _wasmer/target/release/wasmer.dll | grep -oE '\b(wasm|wasmer|wasi|wat2wasm)[a-z0-9_]*$' | sort > exports.txt; wc -l exports.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasmer-windows-amd64-v8
+          path: |
+            _wasmer/target/release/wasmer.dll
+            exports.txt
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        continue-on-error: true
+        run: go test -tags wasmer_noembed -count=1 ./wasmer
+        env:
+          CGO_ENABLED: '0'
+          WASMER_PURE_GO_LIB: ${{ github.workspace }}/_wasmer/target/release/wasmer.dll
