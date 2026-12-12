@@ -1,3 +1,7 @@
+// The Wasmer SDK library exists for darwin and linux only.
+
+//go:build darwin || linux
+
 package wasmer_sdk_uniffi
 
 import (
