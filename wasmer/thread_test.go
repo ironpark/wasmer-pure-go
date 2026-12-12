@@ -13,7 +13,7 @@ func TestPinSymbol(t *testing.T) {
 	}
 	startPinnedThread()
 
-	var nested func() uint64
+	nested := currentThreadID
 	var fn func(int) (uint64, int)
 	fn = func(n int) (uint64, int) {
 		if n < 0 {
@@ -23,7 +23,6 @@ func TestPinSymbol(t *testing.T) {
 		// is made directly.
 		return nested(), n * 2
 	}
-	nested = currentThreadID
 	pinSymbol(symbol{fptr: &fn})
 	pinSymbol(symbol{fptr: &nested})
 
