@@ -1,17 +1,15 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
-type GlobalMutability C.wasm_mutability_t
+type GlobalMutability wasm_mutability_t
 
 const (
 	// Represents a global that is immutable.
-	IMMUTABLE = GlobalMutability(C.WASM_CONST)
+	IMMUTABLE = GlobalMutability(c_WASM_CONST)
 
 	// Represents a global that is mutable.
-	MUTABLE = GlobalMutability(C.WASM_VAR)
+	MUTABLE = GlobalMutability(c_WASM_VAR)
 )
 
 // String returns the GlobalMutability as a string.
@@ -34,16 +32,16 @@ func (self GlobalMutability) String() string {
 //
 // Specification: https://webassembly.github.io/spec/core/syntax/types.html#global-types
 type GlobalType struct {
-	_inner   *C.wasm_globaltype_t
+	_inner   *wasm_globaltype_t
 	_ownedBy interface{}
 }
 
-func newGlobalType(pointer *C.wasm_globaltype_t, ownedBy interface{}) *GlobalType {
+func newGlobalType(pointer *wasm_globaltype_t, ownedBy interface{}) *GlobalType {
 	globalType := &GlobalType{_inner: pointer, _ownedBy: ownedBy}
 
 	if ownedBy == nil {
 		runtime.SetFinalizer(globalType, func(globalType *GlobalType) {
-			C.wasm_globaltype_delete(globalType.inner())
+			wasm_globaltype_delete(globalType.inner())
 		})
 	}
 
@@ -55,12 +53,16 @@ func newGlobalType(pointer *C.wasm_globaltype_t, ownedBy interface{}) *GlobalTyp
 //	valueType := NewValueType(I32)
 //	globalType := NewGlobalType(valueType, IMMUTABLE)
 func NewGlobalType(valueType *ValueType, mutability GlobalMutability) *GlobalType {
-	pointer := C.wasm_globaltype_new(valueType.inner(), C.wasm_mutability_t(mutability))
+	mustLoad()
+
+	// wasm_globaltype_new takes the value type: give it a copy.
+	pointer := wasm_globaltype_new(wasm_valtype_new(wasm_valtype_kind(valueType.inner())), wasm_mutability_t(mutability))
+	runtime.KeepAlive(valueType)
 
 	return newGlobalType(pointer, nil)
 }
 
-func (self *GlobalType) inner() *C.wasm_globaltype_t {
+func (self *GlobalType) inner() *wasm_globaltype_t {
 	return self._inner
 }
 
@@ -78,7 +80,7 @@ func (self *GlobalType) ownedBy() interface{} {
 //	globalType := NewGlobalType(valueType, IMMUTABLE)
 //	globalType.ValueType().Kind().String() // "i32"
 func (self *GlobalType) ValueType() *ValueType {
-	pointer := C.wasm_globaltype_content(self.inner())
+	pointer := wasm_globaltype_content(self.inner())
 
 	runtime.KeepAlive(self)
 
@@ -91,7 +93,7 @@ func (self *GlobalType) ValueType() *ValueType {
 //	globalType := NewGlobalType(valueType, IMMUTABLE)
 //	globalType.Mutability().String() // "const"
 func (self *GlobalType) Mutability() GlobalMutability {
-	mutability := GlobalMutability(C.wasm_globaltype_mutability(self.inner()))
+	mutability := GlobalMutability(wasm_globaltype_mutability(self.inner()))
 
 	runtime.KeepAlive(self)
 
@@ -104,7 +106,7 @@ func (self *GlobalType) Mutability() GlobalMutability {
 //	globalType := NewGlobalType(valueType, IMMUTABLE)
 //	externType = globalType.IntoExternType()
 func (self *GlobalType) IntoExternType() *ExternType {
-	pointer := C.wasm_globaltype_as_externtype_const(self.inner())
+	pointer := wasm_globaltype_as_externtype_const(self.inner())
 
 	return newExternType(pointer, self.ownedBy())
 }

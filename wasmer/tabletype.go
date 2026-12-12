@@ -1,7 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
 // TableType classifies tables over elements of element types within a size range.
@@ -10,16 +8,16 @@ import "runtime"
 //
 // Specification: https://webassembly.github.io/spec/core/syntax/types.html#table-types
 type TableType struct {
-	_inner   *C.wasm_tabletype_t
+	_inner   *wasm_tabletype_t
 	_ownedBy interface{}
 }
 
-func newTableType(pointer *C.wasm_tabletype_t, ownedBy interface{}) *TableType {
+func newTableType(pointer *wasm_tabletype_t, ownedBy interface{}) *TableType {
 	tableType := &TableType{_inner: pointer, _ownedBy: ownedBy}
 
 	if ownedBy == nil {
 		runtime.SetFinalizer(tableType, func(tableType *TableType) {
-			C.wasm_tabletype_delete(tableType.inner())
+			wasm_tabletype_delete(tableType.inner())
 		})
 	}
 
@@ -33,12 +31,17 @@ func newTableType(pointer *C.wasm_tabletype_t, ownedBy interface{}) *TableType {
 //	tableType := NewTableType(valueType, limits)
 //	_ = tableType.IntoExternType()
 func NewTableType(valueType *ValueType, limits *Limits) *TableType {
-	pointer := C.wasm_tabletype_new(valueType.inner(), limits.inner())
+	mustLoad()
+
+	// wasm_tabletype_new takes the value type: give it a copy.
+	pointer := wasm_tabletype_new(wasm_valtype_new(wasm_valtype_kind(valueType.inner())), limits.inner())
+	runtime.KeepAlive(valueType)
+	runtime.KeepAlive(limits)
 
 	return newTableType(pointer, nil)
 }
 
-func (self *TableType) inner() *C.wasm_tabletype_t {
+func (self *TableType) inner() *wasm_tabletype_t {
 	return self._inner
 }
 
@@ -57,7 +60,7 @@ func (self *TableType) ownedBy() interface{} {
 //	tableType := NewTableType(valueType, limits)
 //	_ = tableType.ValueType()
 func (self *TableType) ValueType() *ValueType {
-	pointer := C.wasm_tabletype_element(self.inner())
+	pointer := wasm_tabletype_element(self.inner())
 
 	runtime.KeepAlive(self)
 
@@ -71,7 +74,7 @@ func (self *TableType) ValueType() *ValueType {
 //	tableType := NewTableType(valueType, limits)
 //	_ = tableType.Limits()
 func (self *TableType) Limits() *Limits {
-	limits := newLimits(C.wasm_tabletype_limits(self.inner()), self.ownedBy())
+	limits := newLimits(wasm_tabletype_limits(self.inner()), self.ownedBy())
 
 	runtime.KeepAlive(self)
 
@@ -85,7 +88,7 @@ func (self *TableType) Limits() *Limits {
 //	tableType := NewTableType(valueType, limits)
 //	_ = tableType.IntoExternType()
 func (self *TableType) IntoExternType() *ExternType {
-	pointer := C.wasm_tabletype_as_externtype_const(self.inner())
+	pointer := wasm_tabletype_as_externtype_const(self.inner())
 
 	return newExternType(pointer, self.ownedBy())
 }

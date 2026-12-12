@@ -1,28 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-//
-// int32_t to_int32(wasm_val_t *value) {
-//     return value->of.i32;
-// }
-//
-// int64_t to_int64(wasm_val_t *value) {
-//     return value->of.i64;
-// }
-//
-// float32_t to_float32(wasm_val_t *value) {
-//     return value->of.f32;
-// }
-//
-// float64_t to_float64(wasm_val_t *value) {
-//     return value->of.f64;
-// }
-//
-// wasm_ref_t *to_ref(wasm_val_t *value) {
-//     return value->of.ref;
-// }
-import "C"
-
 import (
 	"fmt"
 	"unsafe"
@@ -40,10 +17,10 @@ import (
 //
 // Specification: https://webassembly.github.io/spec/core/exec/runtime.html#values
 type Value struct {
-	_inner *C.wasm_val_t
+	_inner *wasm_val_t
 }
 
-func newValue(pointer *C.wasm_val_t) Value {
+func newValue(pointer *wasm_val_t) Value {
 	return Value{_inner: pointer}
 }
 
@@ -102,7 +79,7 @@ func NewF64(value interface{}) Value {
 	return NewValue(value, F64)
 }
 
-func (self *Value) inner() *C.wasm_val_t {
+func (self *Value) inner() *wasm_val_t {
 	return self._inner
 }
 
@@ -135,7 +112,7 @@ func (self *Value) I32() int32 {
 		panic("Cannot convert value to `int32`")
 	}
 
-	return int32(C.to_int32(pointer))
+	return pointer.i32()
 }
 
 // I64 returns the Value's value as a native Go int64.
@@ -151,7 +128,7 @@ func (self *Value) I64() int64 {
 		panic("Cannot convert value to `int64`")
 	}
 
-	return int64(C.to_int64(pointer))
+	return pointer.i64()
 }
 
 // F32 returns the Value's value as a native Go float32.
@@ -167,7 +144,7 @@ func (self *Value) F32() float32 {
 		panic("Cannot convert value to `float32`")
 	}
 
-	return float32(C.to_float32(pointer))
+	return pointer.f32()
 }
 
 // F64 returns the Value's value as a native Go float64.
@@ -183,26 +160,26 @@ func (self *Value) F64() float64 {
 		panic("Cannot convert value to `float64`")
 	}
 
-	return float64(C.to_float64(pointer))
+	return pointer.f64()
 }
 
-func toGoValue(pointer *C.wasm_val_t) interface{} {
+func toGoValue(pointer *wasm_val_t) interface{} {
 	switch ValueKind(pointer.kind) {
 	case I32:
-		return int32(C.to_int32(pointer))
+		return pointer.i32()
 	case I64:
-		return int64(C.to_int64(pointer))
+		return pointer.i64()
 	case F32:
-		return float32(C.to_float32(pointer))
+		return pointer.f32()
 	case F64:
-		return float64(C.to_float64(pointer))
+		return pointer.f64()
 	default:
 		panic("to do `newValue`")
 	}
 }
 
-func fromGoValue(value interface{}, kind ValueKind) (C.wasm_val_t, error) {
-	output := C.wasm_val_t{}
+func fromGoValue(value interface{}, kind ValueKind) (wasm_val_t, error) {
+	output := wasm_val_t{}
 
 	switch kind {
 	case I32:
@@ -286,9 +263,9 @@ func fromGoValue(value interface{}, kind ValueKind) (C.wasm_val_t, error) {
 	return output, nil
 }
 
-func toValueVec(list []Value, vec *C.wasm_val_vec_t) {
+func toValueVec(list []Value, vec *wasm_val_vec_t) {
 	numberOfValues := len(list)
-	values := make([]C.wasm_val_t, numberOfValues)
+	values := make([]wasm_val_t, numberOfValues)
 
 	for nth, item := range list {
 		value, err := fromGoValue(item.Unwrap(), item.Kind())
@@ -300,20 +277,20 @@ func toValueVec(list []Value, vec *C.wasm_val_vec_t) {
 	}
 
 	if numberOfValues > 0 {
-		C.wasm_val_vec_new(vec, C.size_t(numberOfValues), (*C.wasm_val_t)(unsafe.Pointer(&values[0])))
+		wasm_val_vec_new(vec, uintptr(numberOfValues), (*wasm_val_t)(unsafe.Pointer(&values[0])))
 	}
 }
 
-func toValueList(values *C.wasm_val_vec_t) []Value {
+func toValueList(values *wasm_val_vec_t) []Value {
 	numberOfValues := int(values.size)
 	list := make([]Value, numberOfValues)
 	firstValue := unsafe.Pointer(values.data)
-	sizeOfValuePointer := unsafe.Sizeof(C.wasm_val_t{})
+	sizeOfValuePointer := unsafe.Sizeof(wasm_val_t{})
 
-	var currentValuePointer *C.wasm_val_t
+	var currentValuePointer *wasm_val_t
 
 	for nth := 0; nth < numberOfValues; nth++ {
-		currentValuePointer = (*C.wasm_val_t)(unsafe.Pointer(uintptr(firstValue) + uintptr(nth)*sizeOfValuePointer))
+		currentValuePointer = (*wasm_val_t)(unsafe.Pointer(uintptr(firstValue) + uintptr(nth)*sizeOfValuePointer))
 		value := newValue(currentValuePointer)
 		list[nth] = value
 	}

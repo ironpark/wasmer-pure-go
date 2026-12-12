@@ -1,13 +1,11 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
 // Extern is the runtime representation of an entity that can be
 // imported or exported.
 type Extern struct {
-	_inner   *C.wasm_extern_t
+	_inner   *wasm_extern_t
 	_ownedBy interface{}
 }
 
@@ -17,19 +15,19 @@ type IntoExtern interface {
 	IntoExtern() *Extern
 }
 
-func newExtern(pointer *C.wasm_extern_t, ownedBy interface{}) *Extern {
+func newExtern(pointer *wasm_extern_t, ownedBy interface{}) *Extern {
 	extern := &Extern{_inner: pointer, _ownedBy: ownedBy}
 
 	if ownedBy == nil {
 		runtime.SetFinalizer(extern, func(extern *Extern) {
-			C.wasm_extern_delete(extern.inner())
+			wasm_extern_delete(extern.inner())
 		})
 	}
 
 	return extern
 }
 
-func (self *Extern) inner() *C.wasm_extern_t {
+func (self *Extern) inner() *wasm_extern_t {
 	return self._inner
 }
 
@@ -50,7 +48,7 @@ func (self *Extern) IntoExtern() *Extern {
 //	global, _ := instance.Exports.GetGlobal("exported_global")
 //	_ = global.IntoExtern().Kind()
 func (self *Extern) Kind() ExternKind {
-	kind := ExternKind(C.wasm_extern_kind(self.inner()))
+	kind := ExternKind(wasm_extern_kind(self.inner()))
 
 	runtime.KeepAlive(self)
 
@@ -62,7 +60,7 @@ func (self *Extern) Kind() ExternKind {
 //	global, _ := instance.Exports.GetGlobal("exported_global")
 //	_ = global.IntoExtern().Type()
 func (self *Extern) Type() *ExternType {
-	ty := C.wasm_extern_type(self.inner())
+	ty := wasm_extern_type(self.inner())
 
 	runtime.KeepAlive(self)
 
@@ -78,13 +76,13 @@ func (self *Extern) Type() *ExternType {
 //	extern = function.IntoExtern()
 //	_ := extern.IntoFunction()
 func (self *Extern) IntoFunction() *Function {
-	pointer := C.wasm_extern_as_func(self.inner())
+	pointer := wasm_extern_as_func(self.inner())
 
 	if pointer == nil {
 		return nil
 	}
 
-	return newFunction(pointer, nil, self.ownedBy())
+	return newFunction(pointer, self.ownedBy())
 }
 
 // IntoGlobal converts the Extern into a Global.
@@ -96,7 +94,7 @@ func (self *Extern) IntoFunction() *Function {
 //	extern = global.IntoExtern()
 //	_ := extern.IntoGlobal()
 func (self *Extern) IntoGlobal() *Global {
-	pointer := C.wasm_extern_as_global(self.inner())
+	pointer := wasm_extern_as_global(self.inner())
 
 	if pointer == nil {
 		return nil
@@ -114,7 +112,7 @@ func (self *Extern) IntoGlobal() *Global {
 //	extern = table.IntoExtern()
 //	_ := extern.IntoTable()
 func (self *Extern) IntoTable() *Table {
-	pointer := C.wasm_extern_as_table(self.inner())
+	pointer := wasm_extern_as_table(self.inner())
 
 	if pointer == nil {
 		return nil
@@ -132,7 +130,7 @@ func (self *Extern) IntoTable() *Table {
 //	extern = memory.IntoExtern()
 //	_ := extern.IntoMemory()
 func (self *Extern) IntoMemory() *Memory {
-	pointer := C.wasm_extern_as_memory(self.inner())
+	pointer := wasm_extern_as_memory(self.inner())
 
 	if pointer == nil {
 		return nil

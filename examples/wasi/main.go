@@ -2,13 +2,13 @@ package main
 
 import (
 	"fmt"
-	"io/ioutil"
+	"os"
 
-	wasmer "github.com/wasmerio/wasmer-go/wasmer"
+	wasmer "github.com/ironpark/wasmer-pure-go/wasmer"
 )
 
 func main() {
-	wasmBytes, _ := ioutil.ReadFile("module.wasm")
+	wasmBytes, _ := os.ReadFile("module.wasm")
 
 	store := wasmer.NewStore(wasmer.NewEngine())
 	module, _ := wasmer.NewModule(store, wasmBytes)

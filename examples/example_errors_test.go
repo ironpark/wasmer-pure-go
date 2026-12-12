@@ -18,7 +18,7 @@ package wasmer
 import (
 	"fmt"
 
-	"github.com/wasmerio/wasmer-go/wasmer"
+	"github.com/ironpark/wasmer-pure-go/wasmer"
 )
 
 func ExampleError() {

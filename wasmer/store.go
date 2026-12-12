@@ -1,7 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
 // Store represents all global state that can be manipulated by
@@ -16,7 +14,7 @@ import "runtime"
 //
 // Specification: https://webassembly.github.io/spec/core/exec/runtime.html#store
 type Store struct {
-	_inner *C.wasm_store_t
+	_inner *wasm_store_t
 	Engine *Engine
 }
 
@@ -26,7 +24,7 @@ type Store struct {
 //	store := NewStore(engine)
 func NewStore(engine *Engine) *Store {
 	self := &Store{
-		_inner: C.wasm_store_new(engine.inner()),
+		_inner: wasm_store_new(engine.inner()),
 		Engine: engine,
 	}
 
@@ -37,7 +35,7 @@ func NewStore(engine *Engine) *Store {
 	return self
 }
 
-func (self *Store) inner() *C.wasm_store_t {
+func (self *Store) inner() *wasm_store_t {
 	return self._inner
 }
 
@@ -47,5 +45,5 @@ func (self *Store) inner() *C.wasm_store_t {
 // to force the destruction of the Store by calling Close manually.
 func (self *Store) Close() {
 	runtime.SetFinalizer(self, nil)
-	C.wasm_store_delete(self.inner())
+	wasm_store_delete(self.inner())
 }

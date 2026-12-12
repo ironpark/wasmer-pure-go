@@ -1,8 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
-
 import (
 	"unsafe"
 )
@@ -19,16 +16,18 @@ import (
 //	store := wasmer.NewStore(engine)
 //	module, _ := wasmer.NewModule(store, wasmBytes)
 func Wat2Wasm(wat string) ([]byte, error) {
-	var watBytes C.wasm_byte_vec_t
+	mustLoad()
+
+	var watBytes wasm_byte_vec_t
 	watLength := len(wat)
 
-	C.wasm_byte_vec_new(&watBytes, C.size_t(watLength), C.CString(wat))
-	defer C.wasm_byte_vec_delete(&watBytes)
+	wasm_byte_vec_new(&watBytes, uintptr(watLength), cString(wat))
+	defer wasm_byte_vec_delete(&watBytes)
 
-	var wasm C.wasm_byte_vec_t
+	var wasm wasm_byte_vec_t
 
 	err := maybeNewErrorFromWasmer(func() bool {
-		C.wat2wasm(&watBytes, &wasm)
+		wat2wasm(&watBytes, &wasm)
 
 		return wasm.data == nil
 	})
@@ -36,9 +35,9 @@ func Wat2Wasm(wat string) ([]byte, error) {
 		return nil, err
 	}
 
-	defer C.wasm_byte_vec_delete(&wasm)
+	defer wasm_byte_vec_delete(&wasm)
 
-	wasmBytes := C.GoBytes(unsafe.Pointer(wasm.data), C.int(wasm.size))
+	wasmBytes := goBytes(unsafe.Pointer(wasm.data), int(wasm.size))
 
 	return wasmBytes, nil
 }

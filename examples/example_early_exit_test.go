@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/wasmerio/wasmer-go/wasmer"
+	"github.com/ironpark/wasmer-pure-go/wasmer"
 )
 
 type exitCode struct {

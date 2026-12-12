@@ -1,38 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-//
-// #define own
-//
-// // We can't create a `wasm_byte_vec_t` directly in Go otherwise cgo
-// // complains with “Go pointer to Go pointer”. The hack consists at
-// // creating the `wasm_byte_vec_t` directly in C.
-//
-// own wasm_module_t* to_wasm_module_new(wasm_store_t *store, uint8_t *bytes, size_t bytes_length) {
-//     wasm_byte_vec_t wasm_bytes;
-//     wasm_bytes.size = bytes_length;
-//     wasm_bytes.data = (wasm_byte_t*) bytes;
-//
-//     return wasm_module_new(store, &wasm_bytes);
-// }
-//
-// bool to_wasm_module_validate(wasm_store_t *store, uint8_t *bytes, size_t bytes_length) {
-//     wasm_byte_vec_t wasm_bytes;
-//     wasm_bytes.size = bytes_length;
-//     wasm_bytes.data = (wasm_byte_t*) bytes;
-//
-//     return wasm_module_validate(store, &wasm_bytes);
-// }
-//
-// wasm_module_t* to_wasm_module_deserialize(wasm_store_t *store, uint8_t *bytes, size_t bytes_length) {
-//     wasm_byte_vec_t serialized_bytes;
-//     serialized_bytes.size = bytes_length;
-//     serialized_bytes.data = (wasm_byte_t*) bytes;
-//
-//     return wasm_module_deserialize(store, &serialized_bytes);
-// }
-import "C"
-
 import (
 	"runtime"
 	"unsafe"
@@ -52,7 +19,7 @@ import (
 //
 // Specification: https://webassembly.github.io/spec/core/syntax/modules.html#modules
 type Module struct {
-	_inner *C.wasm_module_t
+	_inner *wasm_module_t
 	store  *Store
 	// Stored if computed to avoid further reallocations.
 	importTypes *importTypes
@@ -75,20 +42,15 @@ func NewModule(store *Store, bytes []byte) (*Module, error) {
 		return nil, err
 	}
 
-	var wasmBytesPtr *C.uint8_t
-	wasmBytesLength := len(wasmBytes)
-
-	if wasmBytesLength > 0 {
-		wasmBytesPtr = (*C.uint8_t)(unsafe.Pointer(&wasmBytes[0]))
-	}
-
 	var self *Module
 
 	err2 := maybeNewErrorFromWasmer(func() bool {
+		vec := byteVec(wasmBytes)
 		self = &Module{
-			_inner: C.to_wasm_module_new(store.inner(), wasmBytesPtr, C.size_t(wasmBytesLength)),
+			_inner: wasm_module_new(store.inner(), &vec),
 			store:  store,
 		}
+		runtime.KeepAlive(wasmBytes)
 
 		return self._inner == nil
 	})
@@ -122,16 +84,12 @@ func ValidateModule(store *Store, bytes []byte) error {
 		return err
 	}
 
-	var wasmBytesPtr *C.uint8_t
-	wasmBytesLength := len(wasmBytes)
-
-	if wasmBytesLength > 0 {
-		wasmBytesPtr = (*C.uint8_t)(unsafe.Pointer(&wasmBytes[0]))
-	}
-
 	err2 := maybeNewErrorFromWasmer(func() bool {
-		//lint:ignore S1002 simplifying this expression breaks compilation
-		return false == C.to_wasm_module_validate(store.inner(), wasmBytesPtr, C.size_t(wasmBytesLength))
+		vec := byteVec(wasmBytes)
+		valid := wasm_module_validate(store.inner(), &vec)
+		runtime.KeepAlive(wasmBytes)
+
+		return !valid
 	})
 
 	if err2 != nil {
@@ -144,7 +102,7 @@ func ValidateModule(store *Store, bytes []byte) error {
 	return nil
 }
 
-func (self *Module) inner() *C.wasm_module_t {
+func (self *Module) inner() *wasm_module_t {
 	return self._inner
 }
 
@@ -158,13 +116,13 @@ func (self *Module) inner() *C.wasm_module_t {
 //	module, _ := wasmer.NewModule(store, wasmBytes)
 //	name := module.Name()
 func (self *Module) Name() string {
-	var name C.wasm_name_t
+	var name wasm_name_t
 
-	C.wasmer_module_name(self.inner(), &name)
+	wasmer_module_name(self.inner(), &name)
 
 	goName := nameToString(&name)
 
-	C.wasm_name_delete(&name)
+	wasm_name_delete(&name)
 
 	return goName
 }
@@ -207,10 +165,10 @@ func (self *Module) Exports() []*ExportType {
 //	module, _ := wasmer.NewModule(store, wasmBytes)
 //	bytes, err := module.Serialize()
 func (self *Module) Serialize() ([]byte, error) {
-	var bytes C.wasm_byte_vec_t
+	var bytes wasm_byte_vec_t
 
 	err := maybeNewErrorFromWasmer(func() bool {
-		C.wasm_module_serialize(self.inner(), &bytes)
+		wasm_module_serialize(self.inner(), &bytes)
 
 		return bytes.data == nil
 	})
@@ -218,8 +176,8 @@ func (self *Module) Serialize() ([]byte, error) {
 		return nil, err
 	}
 
-	goBytes := C.GoBytes(unsafe.Pointer(bytes.data), C.int(bytes.size))
-	C.wasm_byte_vec_delete(&bytes)
+	goBytes := goBytes(unsafe.Pointer(bytes.data), int(bytes.size))
+	wasm_byte_vec_delete(&bytes)
 
 	return goBytes, nil
 }
@@ -234,20 +192,15 @@ func (self *Module) Serialize() ([]byte, error) {
 //	//...
 //	deserializedModule, err := wasmer.DeserializeModule(store, bytes)
 func DeserializeModule(store *Store, bytes []byte) (*Module, error) {
-	var bytesPtr *C.uint8_t
-	bytesLength := len(bytes)
-
-	if bytesLength > 0 {
-		bytesPtr = (*C.uint8_t)(unsafe.Pointer(&bytes[0]))
-	}
-
 	var self *Module
 
 	err := maybeNewErrorFromWasmer(func() bool {
+		vec := byteVec(bytes)
 		self = &Module{
-			_inner: C.to_wasm_module_deserialize(store.inner(), bytesPtr, C.size_t(bytesLength)),
+			_inner: wasm_module_deserialize(store.inner(), &vec),
 			store:  store,
 		}
+		runtime.KeepAlive(bytes)
 
 		return self._inner == nil
 	})
@@ -256,7 +209,7 @@ func DeserializeModule(store *Store, bytes []byte) (*Module, error) {
 	}
 
 	runtime.SetFinalizer(self, func(self *Module) {
-		C.wasm_module_delete(self.inner())
+		wasm_module_delete(self.inner())
 	})
 
 	return self, nil
@@ -268,7 +221,7 @@ func DeserializeModule(store *Store, bytes []byte) (*Module, error) {
 // to force the destruction of the Module by calling Close manually.
 func (self *Module) Close() {
 	runtime.SetFinalizer(self, nil)
-	C.wasm_module_delete(self.inner())
+	wasm_module_delete(self.inner())
 
 	if nil != self.importTypes {
 		self.importTypes.close()

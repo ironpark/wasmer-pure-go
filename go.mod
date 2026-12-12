@@ -1,11 +1,11 @@
-module github.com/wasmerio/wasmer-go
+module github.com/ironpark/wasmer-pure-go
 
-go 1.23
-
-require github.com/stretchr/testify v1.7.0
+go 1.27
 
 require (
-	github.com/davecgh/go-spew v1.1.0 // indirect
-	github.com/pmezard/go-difflib v1.0.0 // indirect
-	gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c // indirect
+	github.com/ebitengine/purego v0.11.3
+	github.com/klauspost/compress v1.20.3
+	github.com/stretchr/testify v1.12.1
 )
+
+require go.yaml.in/yaml/v3 v3.0.5 // indirect

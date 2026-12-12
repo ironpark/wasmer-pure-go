@@ -1,11 +1,9 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
 type Instance struct {
-	_inner  *C.wasm_instance_t
+	_inner  *wasm_instance_t
 	Exports *Exports
 
 	// without this, imported functions may be freed before execution of an exported function is complete.
@@ -26,21 +24,24 @@ type Instance struct {
 //	importObject := wasmer.NewImportObject()
 //	instance, err := wasmer.NewInstance(module, importObject)
 func NewInstance(module *Module, imports *ImportObject) (*Instance, error) {
-	var traps *C.wasm_trap_t
+	var traps *wasm_trap_t
 	externs, err := imports.intoInner(module)
 	if err != nil {
 		return nil, err
 	}
 
-	var instance *C.wasm_instance_t
+	var instance *wasm_instance_t
 
 	err2 := maybeNewErrorFromWasmer(func() bool {
-		instance = C.wasm_instance_new(
+		instance = wasm_instance_new(
 			module.store.inner(),
 			module.inner(),
 			externs,
 			&traps,
 		)
+		runtime.KeepAlive(externs)
+		runtime.KeepAlive(imports)
+		runtime.KeepAlive(module)
 
 		return traps == nil && instance == nil
 	})
@@ -53,6 +54,21 @@ func NewInstance(module *Module, imports *ImportObject) (*Instance, error) {
 		return nil, newErrorFromTrap(traps)
 	}
 
+	if wasi := imports.wasiEnvironment; wasi != nil {
+
+		err := maybeNewErrorFromWasmer(func() bool {
+			ok := wasi_env_initialize_instance(wasi.inner(), module.store.inner(), instance)
+			runtime.KeepAlive(wasi)
+
+			return !ok
+		})
+		if err != nil {
+			wasm_instance_delete(instance)
+
+			return nil, err
+		}
+	}
+
 	self := &Instance{
 		_inner:  instance,
 		Exports: newExports(instance, module),
@@ -63,26 +79,33 @@ func NewInstance(module *Module, imports *ImportObject) (*Instance, error) {
 		self.Close()
 	})
 
+	// Captured WASI output is read from the instance's memory.
+	if wasi := imports.wasiEnvironment; wasi != nil {
+		if memory, err := self.Exports.GetMemory("memory"); err == nil {
+			wasi.capture.memory.Store(memory)
+		}
+	}
+
 	return self, nil
 }
 
-func (self *Instance) inner() *C.wasm_instance_t {
+func (self *Instance) inner() *wasm_instance_t {
 	return self._inner
 }
 
 // GetRemainingPoints exposes wasm meterings remaining gas or points
 func (self *Instance) GetRemainingPoints() uint64 {
-	return uint64(C.wasmer_metering_get_remaining_points(self._inner))
+	return uint64(wasmer_metering_get_remaining_points(self._inner))
 }
 
 // MeteringPointsExhausted is a bool which determines if the engine has been shutdown from meter exhaustion
 func (self *Instance) MeteringPointsExhausted() bool {
-	return bool(C.wasmer_metering_points_are_exhausted(self._inner))
+	return bool(wasmer_metering_points_are_exhausted(self._inner))
 }
 
 // SetRemainingPoints imposes a new gas limit on the wasm engine
 func (self *Instance) SetRemainingPoints(newLimit uint64) {
-	C.wasmer_metering_set_remaining_points(self._inner, C.uint64_t(newLimit))
+	wasmer_metering_set_remaining_points(self._inner, uint64(newLimit))
 }
 
 // ReleaseFn is a function to release resources
@@ -133,6 +156,6 @@ func (self *Instance) GetFunctionSafe(name string) (NativeFunction, ReleaseFn[*I
 // manually.
 func (self *Instance) Close() {
 	runtime.SetFinalizer(self, nil)
-	C.wasm_instance_delete(self.inner())
+	wasm_instance_delete(self.inner())
 	self.Exports.Close()
 }

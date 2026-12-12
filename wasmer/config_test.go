@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"runtime"
 	"testing"
+	"unsafe"
 
+	"github.com/ironpark/wasmer-pure-go/internal/purego"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -16,11 +18,9 @@ func TestCompilerKind(t *testing.T) {
 
 func TestEngineKind(t *testing.T) {
 	assert.Equal(t, UNIVERSAL.String(), "universal")
-	assert.Equal(t, DYLIB.String(), "dylib")
 
 	// Deprecated.
 	assert.Equal(t, JIT.String(), "universal")
-	assert.Equal(t, NATIVE.String(), "dylib")
 }
 
 func TestConfig(t *testing.T) {
@@ -68,8 +68,20 @@ func TestConfigForMetering(t *testing.T) {
 	// total instruction count should be 27
 }
 
+// meteringCost is a C cost function made with purego, the cgo-free way to
+// call PushMeteringMiddlewarePtr.
+var meteringCost = purego.NewCallback(func(op uintptr) uintptr {
+	switch Opcode(op) {
+	case End, LocalGet:
+		return 1
+	case I32Add:
+		return 4
+	}
+	return 0
+})
+
 func TestConfigForMeteringFn(t *testing.T) {
-	config := NewConfig().PushMeteringMiddlewarePtr(800000000, getInternalCPointer())
+	config := NewConfig().PushMeteringMiddlewarePtr(800000000, *(*unsafe.Pointer)(unsafe.Pointer(&meteringCost)))
 	engine := NewEngineWithConfig(config)
 	store := NewStore(engine)
 	module, err := NewModule(store, testGetBytes("tests.wasm"))
@@ -103,17 +115,11 @@ func TestConfig_AllCombinations(t *testing.T) {
 	is_darwin := runtime.GOOS == "darwin"
 	// is_windows := runtime.GOOS == "windows"
 	has_universal := IsEngineAvailable(UNIVERSAL)
-	has_dylib := IsEngineAvailable(DYLIB)
 
 	if IsCompilerAvailable(CRANELIFT) {
 		// Cranelift with the Universal engine works everywhere
 		if has_universal {
 			configs = append(configs, Test{"Cranelift", "Universal", NewConfig().UseCraneliftCompiler().UseUniversalEngine()})
-		}
-
-		// Cranelift with the Dylib engine works on Linux+Darwin/amd64.
-		if has_dylib && is_amd64 && (is_linux || is_darwin) {
-			configs = append(configs, Test{"Cranelift", "Dylib", NewConfig().UseCraneliftCompiler().UseDylibEngine()})
 		}
 	}
 
@@ -121,11 +127,6 @@ func TestConfig_AllCombinations(t *testing.T) {
 		// LLVM with the Universal engine works on Linux+Darwin/amd64.
 		if has_universal && is_amd64 && (is_linux || is_darwin) {
 			configs = append(configs, Test{"LLVM", "Universal", NewConfig().UseLLVMCompiler().UseUniversalEngine()})
-		}
-
-		// LLVM with the Dylib engine works on Linux+Darwin/amd64+aarch64.
-		if has_dylib && (is_linux || is_darwin) {
-			configs = append(configs, Test{"LLVM", "Dylib", NewConfig().UseLLVMCompiler().UseDylibEngine()})
 		}
 	}
 

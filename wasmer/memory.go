@@ -1,10 +1,6 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
-
 import (
-	"reflect"
 	"runtime"
 	"unsafe"
 )
@@ -15,16 +11,16 @@ import (
 //
 // Specification: https://webassembly.github.io/spec/core/syntax/modules.html#memories
 type Memory struct {
-	_inner   *C.wasm_memory_t
+	_inner   *wasm_memory_t
 	_ownedBy interface{}
 }
 
-func newMemory(pointer *C.wasm_memory_t, ownedBy interface{}) *Memory {
+func newMemory(pointer *wasm_memory_t, ownedBy interface{}) *Memory {
 	memory := &Memory{_inner: pointer, _ownedBy: ownedBy}
 
 	if ownedBy == nil {
 		runtime.SetFinalizer(memory, func(memory *Memory) {
-			C.wasm_memory_delete(memory.inner())
+			wasm_memory_delete(memory.inner())
 		})
 	}
 
@@ -40,7 +36,7 @@ func newMemory(pointer *C.wasm_memory_t, ownedBy interface{}) *Memory {
 //	    wasmer.NewMemoryType(wasmer.NewLimits(1, 4)),
 //	)
 func NewMemory(store *Store, ty *MemoryType) *Memory {
-	pointer := C.wasm_memory_new(store.inner(), ty.inner())
+	pointer := wasm_memory_new(store.inner(), ty.inner())
 
 	runtime.KeepAlive(store)
 	runtime.KeepAlive(ty)
@@ -48,7 +44,7 @@ func NewMemory(store *Store, ty *MemoryType) *Memory {
 	return newMemory(pointer, nil)
 }
 
-func (self *Memory) inner() *C.wasm_memory_t {
+func (self *Memory) inner() *wasm_memory_t {
 	return self._inner
 }
 
@@ -65,7 +61,7 @@ func (self *Memory) ownedBy() interface{} {
 //	memory, _ := instance.Exports.GetMemory("exported_memory")
 //	ty := memory.Type()
 func (self *Memory) Type() *MemoryType {
-	ty := C.wasm_memory_type(self.inner())
+	ty := wasm_memory_type(self.inner())
 
 	runtime.KeepAlive(self)
 
@@ -77,7 +73,7 @@ func (self *Memory) Type() *MemoryType {
 //	memory, _ := instance.Exports.GetMemory("exported_memory")
 //	size := memory.Size()
 func (self *Memory) Size() Pages {
-	return Pages(C.wasm_memory_size(self.inner()))
+	return Pages(wasm_memory_size(self.inner()))
 }
 
 // DataSize as a number of bytes.
@@ -85,7 +81,7 @@ func (self *Memory) Size() Pages {
 //	memory, _ := instance.Exports.GetMemory("exported_memory")
 //	size := memory.DataSize()
 func (self *Memory) DataSize() uint {
-	return uint(C.wasm_memory_data_size(self.inner()))
+	return uint(wasm_memory_data_size(self.inner()))
 }
 
 // Data returns the Memory's contents as an byte array.
@@ -94,16 +90,11 @@ func (self *Memory) DataSize() uint {
 //	data := memory.Data()
 func (self *Memory) Data() []byte {
 	length := int(self.DataSize())
-	data := (*C.byte_t)(C.wasm_memory_data(self.inner()))
+	data := (*byte)(wasm_memory_data(self.inner()))
 
 	runtime.KeepAlive(self)
 
-	var byteSlice []byte
-	header := (*reflect.SliceHeader)(unsafe.Pointer(&byteSlice))
-
-	header.Data = uintptr(unsafe.Pointer(data))
-	header.Len = length
-	header.Cap = length
+	byteSlice := unsafe.Slice(data, length)
 
 	return byteSlice
 }
@@ -113,7 +104,7 @@ func (self *Memory) Data() []byte {
 //	memory, _ := instance.Exports.GetMemory("exported_memory")
 //	grown := memory.Grow(2)
 func (self *Memory) Grow(delta Pages) bool {
-	return bool(C.wasm_memory_grow(self.inner(), C.wasm_memory_pages_t(delta)))
+	return bool(wasm_memory_grow(self.inner(), wasm_memory_pages_t(delta)))
 }
 
 // IntoExtern converts the Memory into an Extern.
@@ -121,7 +112,7 @@ func (self *Memory) Grow(delta Pages) bool {
 //	memory, _ := instance.Exports.GetMemory("exported_memory")
 //	extern := memory.IntoExtern()
 func (self *Memory) IntoExtern() *Extern {
-	pointer := C.wasm_memory_as_extern(self.inner())
+	pointer := wasm_memory_as_extern(self.inner())
 
 	return newExtern(pointer, self.ownedBy())
 }

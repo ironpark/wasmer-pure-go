@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Table of Contents
 
+* [Unreleased](#unreleased)
 * [1.0.4](#104---2021-08-12)
 * [1.0.3](#103---2021-02-26)
 * [1.0.2](#102---2021-02-08)
@@ -15,6 +16,30 @@ All notable changes to this project will be documented in this file.
 * [0.3.0](#030---2020-02-02)
 * [0.2.0](#020---2019-07-16)
 * [0.1.0](#010---2019-05-29)
+
+## Unreleased
+
+wasmer-pure-go, a fork of wasmer-go as `github.com/ironpark/wasmer-pure-go/wasmer`.
+
+### Changed
+
+* Call the Wasmer C API through purego instead of cgo: the package builds with `CGO_ENABLED=0`.
+* Update the underlying runtime from Wasmer 2.0.0-rc2 to Wasmer 7.6.0. The library is embedded for darwin/arm64, linux/amd64 and linux/arm64, and extracted to the user cache directory on first use.
+* Wasmer has a single engine: the Dylib engine's `DYLIB`, `NATIVE`, `Config.UseDylibEngine`, `UseNativeEngine`, `NewDylibEngine` and `NewNativeEngine` are removed.
+* A `WasiEnvironment` creates its Wasmer environment in its first `GenerateImportObject` call, for that store.
+* `AnyRef` is `externref`. The text format no longer accepts `anyfunc`.
+
+### Added
+
+* `LoadError`, `LibraryPath`, `SetLibraryPath`, `ErrLibraryLoaded` and `LibraryPathEnv`, to load the library.
+* `HEADLESS`, `Config.UseBackend`, `Features`, `Config.UseFeatures`, `Config.CanonicalizeNaNs` and `ExternRef`.
+
+### Fixed
+
+* `NewTriple` returned nil.
+* `Target`, `Triple` and `CpuFeatures` given to a config were freed twice, as was the `ValueType` given to `NewGlobalType` or `NewTableType`.
+* A host function could be freed while an instance still called it.
+* `CaptureStdout` and `CaptureStderr` lost the output with Wasmer 3 and later ([wasmerio/wasmer#4524](https://github.com/wasmerio/wasmer/issues/4524)).
 
 ## [1.0.4] - 2021-08-12
 

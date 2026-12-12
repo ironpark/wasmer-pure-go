@@ -1,285 +1,219 @@
-<div align="center">
-  <a href="https://wasmer.io" target="_blank" rel="noopener noreferrer">
-    <img width="300" src="https://raw.githubusercontent.com/wasmerio/wasmer/master/assets/logo.png" alt="Wasmer logo">
-  </a>
-  
-  <h1>Wasmer Go</h1>
-  
-  <p>
-    <a href="https://github.com/wasmerio/wasmer-go/actions?query=workflow%3A%22Build+and+Test%22">
-      <img src="https://github.com/wasmerio/wasmer-go/workflows/Build%20and%20Test/badge.svg" alt="Build Status">
-    </a>
-    <a href="https://github.com/wasmerio/wasmer-go/blob/master/LICENSE">
-      <img src="https://img.shields.io/github/license/wasmerio/wasmer-go.svg" alt="License">
-    </a>
-    <a href="https://pkg.go.dev/github.com/wasmerio/wasmer-go/wasmer">
-      <img src="https://img.shields.io/badge/go.dev-package-f06" alt="Go Package">
-    </a> 
-    <a href="https://pkg.go.dev/github.com/wasmerio/wasmer-go/wasmer?tab=doc">
-      <img src="https://img.shields.io/badge/documentation-API-f06" alt="API Documentation">
-    </a> 
-  </p>
+# wasmer-pure-go
 
-  <h3>
-    <a href="https://wasmer.io/">Website</a>
-    <span> • </span>
-    <a href="https://docs.wasmer.io">Docs</a>
-    <span> • </span>
-    <a href="https://slack.wasmer.io/">Slack Channel</a>
-  </h3>
+A fork of [wasmer-go](https://github.com/wasmerio/wasmer-go), which has not been maintained
+since 2023, that:
 
-</div>
+- runs on **Wasmer 7.6.0** instead of Wasmer 2.0.0-rc2, and
+- calls the Wasmer C API through [purego](https://github.com/ebitengine/purego) instead of
+  cgo, so it builds with `CGO_ENABLED=0` and cross-compiles without a C toolchain.
 
-<hr/>
+The API is that of wasmer-go, with a few [differences](#differences-from-wasmer-go). To move
+from wasmer-go, change the import path:
 
-A complete and mature WebAssembly runtime for Go based on
-[Wasmer](https://github.com/wasmerio/wasmer).
-
-Features
-
-  * **Easy to use**: The `wasmer` API mimics the standard WebAssembly API,
-  * **Fast**: `wasmer` executes the WebAssembly modules as fast as
-    possible, close to **native speed**,
-  * **Safe**: All calls to WebAssembly will be fast, but more
-    importantly, completely safe and sandboxed.
-    
-**Documentation**: [browse the detailed API
-documentation](https://pkg.go.dev/github.com/wasmerio/wasmer-go/wasmer)
-full of examples.
-
-**Examples** as tutorials: [browse the `examples/`
-directory](https://github.com/wasmerio/wasmer-go/tree/master/examples),
-it's the best place for a complete introduction!
-
-# Install
-
-To install the library, follow the classical:
+```diff
+-import "github.com/wasmerio/wasmer-go/wasmer"
++import "github.com/ironpark/wasmer-pure-go/wasmer"
+```
 
 ```sh
-$ go get github.com/wasmerio/wasmer-go/wasmer
+go get github.com/ironpark/wasmer-pure-go
 ```
 
-And you're ready to get fun!
-
-## Supported platforms
-
-This library embeds the Wasmer runtime compiled as shared library
-objects, and so uses [`cgo`](https://golang.org/cmd/cgo/) to consume
-it. A set of precompiled shared library objects are provided. Thus
-this library works (and is tested) on the following platforms:
-
-<table>
-  <thead>
-    <tr>
-      <th>Platform</th>
-      <th>Architecture</th>
-      <th>Triple</th>
-      <th>Status</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td rowspan="2">Linux</td>
-      <td><code>amd64</code></td>
-      <td><code>x86_64-unknown-linux-gnu</code></td>
-      <td>✅</td>
-    </tr>
-    <tr>
-      <td><code>aarch64</code></td>
-      <td><code>aarch64-unknown-linux-gnu</code></td>
-      <td>✅</td>
-    </tr>
-    <tr>
-      <td rowspan="2">Darwin</td>
-      <td><code>amd64</code></td>
-      <td><code>x86_64-apple-darwin</code></td>
-      <td>✅</td>
-    </tr>
-    <tr>
-      <td><code>aarch64</code></td>
-      <td><code>aarch64-apple-darwin</code></td>
-      <td>⏳</td>
-    </tr>
-    <tr>
-      <td>Windows</td>
-      <td><code>amd64</code></td>
-      <td><code>x86_64-pc-windows-msvc</code></td>
-      <td>⏳</td>
-    </tr>
-  </tbody>
-</table>
-
-<details>
-  <summary>What to do if your platform is missing?</summary>
-  
-  Up to now, there is no script to automate that process. [We are
-  working on it](https://github.com/wasmerio/wasmer-go/issues/191).
-
-  Here are the steps to do that manually:
-  
-  ```sh
-  $ # Build the new Wasmer C API shared object library.
-  $ cargo build --release
-  $
-  $ # Configure cgo.
-  $ export CGO_CFLAGS="-I$(pwd)/wasmer/packaged/include/"
-  $ export CGO_LDFLAGS="-Wl,-rpath,$(pwd)/target/release/ -L$(pwd)/target/release/ -lwasmer_go"
-  $
-  $ # Run the tests.
-  $ just test -tags custom_wasmer_runtime
-  ```
-</details>
-
-# Examples
-
-We highly recommend to read the
-[`examples/`](https://github.com/wasmerio/wasmer-go/tree/master/examples)
-directory, which contains a sequence of examples/tutorials. It's the
-best place to learn by reading examples.
-
-But for the most eager of you, there is a quick toy program in
-`examples/appendices/simple.go`, written in Rust:
-
-```rust
-#[no_mangle]
-pub extern "C" fn sum(x: i32, y: i32) -> i32 {
-    x + y
-}
-```
-
-A compiled WebAssembly binary is included in
-[`examples/appendices/simple.wasm`]((https://github.com/wasmerio/wasmer-go/blob/master/examples/appendices/simple.wasm)).
-
-Then, we can execute it in Go:
+## Usage
 
 ```go
 package main
 
 import (
 	"fmt"
-	"os"
-	wasmer "github.com/wasmerio/wasmer-go/wasmer"
+	"log"
+
+	"github.com/ironpark/wasmer-pure-go/wasmer"
 )
 
 func main() {
-    wasmBytes, _ := os.ReadFile("simple.wasm")
+	// Optional: report why the Wasmer library can't be loaded, instead of
+	// panicking in the first constructor that needs it.
+	if err := wasmer.LoadError(); err != nil {
+		log.Fatal(err)
+	}
 
-    engine := wasmer.NewEngine()
-    store := wasmer.NewStore(engine)
+	store := wasmer.NewStore(wasmer.NewEngine())
+	module, err := wasmer.NewModule(store, []byte(`
+		(module
+		  (func (export "sum") (param i32 i32) (result i32)
+		    local.get 0
+		    local.get 1
+		    i32.add))`))
+	if err != nil {
+		log.Fatal(err)
+	}
 
-    // Compiles the module
-    module, _ := wasmer.NewModule(store, wasmBytes)
+	instance, err := wasmer.NewInstance(module, wasmer.NewImportObject())
+	if err != nil {
+		log.Fatal(err)
+	}
 
-    // Instantiates the module
-    importObject := wasmer.NewImportObject()
-    instance, _ := wasmer.NewInstance(module, importObject)
-
-    // Gets the `sum` exported function from the WebAssembly instance.
-    sum, _ := instance.Exports.GetFunction("sum")
-
-    // Calls that exported function with Go standard values. The WebAssembly
-    // types are inferred and values are casted automatically.
-    result, _ := sum(5, 37)
-
-    fmt.Println(result) // 42!
+	sum, err := instance.Exports.GetFunction("sum")
+	if err != nil {
+		log.Fatal(err)
+	}
+	result, err := sum(5, 37)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result) // 42
 }
 ```
 
-And then, finally, enjoy by running:
+See the [package documentation](https://pkg.go.dev/github.com/ironpark/wasmer-pure-go/wasmer)
+and the [examples](examples), including [WASI](examples/wasi).
 
-```sh
-$ cd examples/appendices/
-$ go run simple.go
-42
-```
+## The Wasmer library
 
-# Testing
+### Embedded (default)
 
-Run the tests with the following command:
+The Wasmer C API shared library of the
+[Wasmer 7.6.0 release](https://github.com/wasmerio/wasmer/releases/tag/v7.6.0) is embedded,
+zstd-compressed, for these platforms:
 
-```sh
-$ just test
-```
+| | amd64 | arm64 |
+|---|---|---|
+| darwin | | ✓ |
+| linux (glibc) | ✓ | ✓ |
+| windows | | |
 
-# What is WebAssembly?
+Wasmer no longer publishes a library for Intel Macs, and its Windows libraries are headless:
+they run precompiled modules but cannot compile. On those platforms, use a library of your
+own, as below.
 
-Quoting [the WebAssembly site](https://webassembly.org/):
+On first use the library is extracted to `<user cache dir>/wasmer-pure-go/<version>-<digest>/`
+(see [`os.UserCacheDir`](https://pkg.go.dev/os#UserCacheDir); the system temp directory if
+that isn't writable) and reused from there by later runs. Extraction is atomic, so concurrent
+processes are safe. `wasmer.LibraryPath()` returns the path that was loaded.
 
-> WebAssembly (abbreviated Wasm) is a binary instruction format for a
-> stack-based virtual machine. Wasm is designed as a portable target
-> for compilation of high-level languages like C/C++/Rust, enabling
-> deployment on the web for client and server applications.
+Only the library for the target platform is embedded, which adds about 11MB to a binary.
 
-About speed:
+### Without the embedded library
 
-> WebAssembly aims to execute at native speed by taking advantage of
-> [common hardware
-> capabilities](https://webassembly.org/docs/portability/#assumptions-for-efficient-execution)
-> available on a wide range of platforms.
+To ship the library separately, use a system install or a build of your own, or run on a
+platform with no embedded library, point the package at a library on disk with
+`wasmer.SetLibraryPath` or the `WASMER_PURE_GO_LIB` environment variable
+(`wasmer.LibraryPathEnv`). When either is set, the embedded library is not used;
+`SetLibraryPath` takes precedence over the environment. The package builds for darwin, linux
+and windows on amd64 and arm64.
 
-About safety:
-
-> WebAssembly describes a memory-safe, sandboxed [execution
-> environment](https://webassembly.org/docs/semantics/#linear-memory) […].
-
-# License
-
-The entire project is under the MIT License. Please read [the
-`LICENSE` file][license].
-
-
-[license]: https://github.com/wasmerio/wasmer/blob/master/LICENSE
-
-# FAQ
-
-## How to run Go programs compiled to WebAssembly modules with `wasmer-go`?
-
-Let's start by emphasing that `wasmer-go` is a WebAssembly runtime. It
-allows to _run_ WebAssembly inside Go. It's not a tool to _compile_ a
-Go program into WebAssembly. Nonetheless, many people are reporting
-issues when compiling Go programs to WebAssembly, and then trying to
-run them with `wasmer-go` (or in another hosts, like
-[Python](https://github.com/wasmerio/wasmer-python),
-[C](https://github.com/wasmerio/wasmer/tree/master/lib/c-api),
-[PHP](https://github.com/wasmerio/wasmer-php),
-[Ruby](https://github.com/wasmerio/wasmer-ruby),
-[Rust](https://github.com/wasmerio/wasmer)…).
-
-The major problem is that, whilst the Go compiler supports
-WebAssembly, [it does not support
-WASI](https://github.com/golang/go/issues/31105) (WebAssembly System
-Interface). It generates an ABI that is deeply tied to JavaScript, and
-one needs to use the `wasm_exec.js` file provided by the Go toolchain,
-which doesn't work outside a JavaScript host.
-
-Fortunately, there are two solutions to this problem:
-
-1. Use [TinyGo](https://tinygo.org) to compile your Go program to
-   WebAssembly with the `-target wasi` option, e.g.:
-   
-   ```sh
-   $ tinygo build -o module.wasm -target wasi .
-   ```
-   
-   The generated WebAssembly module will be portable across all
-   WebAssembly runtimes that support WASI.
-
-2. Use the Go compiler with adapters. Let's see how to compile:
+1. Get the library: download the archive for your platform from the
+   [Wasmer release](https://github.com/wasmerio/wasmer/releases/tag/v7.6.0) that matches
+   `embedded.Version`, such as `wasmer-linux-amd64.tar.gz`, and take `libwasmer.so`,
+   `libwasmer.dylib` or `wasmer.dll` from its `lib` directory; or build it from the Wasmer
+   repository with `make build-capi`. The version must match: a library from another release
+   fails to load or misbehaves.
+2. Build with the `wasmer_noembed` tag to leave the embedded library out of the binary:
 
    ```sh
-   $ GOOS=js GOARCH=wasm go build -o module.wasm .
+   go build -tags wasmer_noembed ./...
    ```
-   
-   (the `GOOS=js` is the sign that JavaScript is targeted, not a surprise).
-   
-   Then pick one adapter (they are written by the community):
-   
-   * [`mattn/gowasmer`](https://github.com/mattn/gowasmer/),
-   * [`go-wasm-adapter/go-wasm`](https://github.com/go-wasm-adapter/go-wasm/),
 
-   and follow their documentation.
+3. Point the package at the library before using it, either in the environment:
 
-We highly recommend the first solution (with TinyGo) if it works for
-you as the WebAssembly module will be portable across all WebAssembly
-runtimes. It's not a hacky solution based on adapters; it's the right
-way to… go.
+   ```sh
+   WASMER_PURE_GO_LIB=/opt/wasmer/lib/libwasmer.so ./app
+   ```
+
+   or from the program:
+
+   ```go
+   if err := wasmer.SetLibraryPath("/opt/wasmer/lib/libwasmer.so"); err != nil {
+   	log.Fatal(err)
+   }
+   if err := wasmer.LoadError(); err != nil {
+   	log.Fatal(err)
+   }
+   ```
+
+## Differences from wasmer-go
+
+- **Loading.** `LoadError`, `LibraryPath`, `SetLibraryPath`, `ErrLibraryLoaded` and
+  `LibraryPathEnv` are new. Constructors load the library on first use and panic if it can't
+  be loaded; call `LoadError` first to handle that error.
+- **Engines.** Wasmer has a single engine now, `UNIVERSAL` (`JIT`). The Dylib engine is gone:
+  `DYLIB`, `NATIVE`, `Config.UseDylibEngine`, `UseNativeEngine`, `NewDylibEngine` and
+  `NewNativeEngine` are removed.
+- **Compilers.** The embedded libraries have Cranelift (the default) and Singlepass, not LLVM:
+  check with `IsCompilerAvailable`. `HEADLESS` and `Config.UseBackend` are new.
+- **WASI.** Wasmer creates a WASI environment for a store, so `WasiEnvironment` creates its
+  environment in the first `GenerateImportObject` call, and must be used with that store only.
+  Wasmer's own capture of stdout and stderr loses the output
+  ([wasmerio/wasmer#4524](https://github.com/wasmerio/wasmer/issues/4524)), so `CaptureStdout`
+  and `CaptureStderr` capture writes to them in the package instead; `ReadStdout` and
+  `ReadStderr` work as before.
+- **Wasm features.** The text format no longer accepts `anyfunc`: write `funcref`. `ExternRef`
+  is new, an alias of `AnyRef`, which is now `externref`.
+- **Additions.** `Features` and `Config.UseFeatures` to enable or disable proposals (SIMD,
+  threads, exceptions, tail calls, multi-memory and others), and `Config.CanonicalizeNaNs`.
+- **Metering.** `PushMeteringMiddlewarePtr` takes a C function pointer
+  `uint64_t (*)(enum wasmer_parser_operator_t)`. Make one with `purego.NewCallback`.
+- **Fixes.**
+  - `NewTriple` returned nil for every triple.
+  - `Target`, `Triple` and `CpuFeatures` were freed twice once given to a config.
+  - `NewGlobalType` and `NewTableType` left their `ValueType` to be freed twice.
+  - A host function could be freed while an instance still called it, when the Go `Function`
+    was collected.
+
+## Calls from wasm into Go
+
+Host functions are purego callbacks. Released purego makes them through reflection, after
+taking a process-wide lock. So the package uses its own copy of purego, in
+[internal/purego](internal/purego), patched with
+[ebitengine/purego#562](https://github.com/ebitengine/purego/pull/562), which calls callbacks
+whose arguments and result are all `uintptr`, the shape of every callback of this package,
+without reflection or locks.
+
+The copy has only purego's calls and callbacks, under names of its own. It depends on
+`github.com/ebitengine/purego` for the rest, which there must be one of in a program: setting
+up the runtime for C calls without cgo, and `dlopen`. So a program can use this package
+together with purego, or with other packages built on it, such as
+[wasmtime-pure-go](https://github.com/ironpark/wasmtime-pure-go).
+
+## Development
+
+Test with and without cgo:
+
+```sh
+go test -race ./... && CGO_ENABLED=0 go test ./...
+```
+
+CI tests on Linux. Test on macOS locally.
+
+The purego bindings are generated from the Wasmer C API headers pinned in
+[gen/include](gen/include). `go generate ./wasmer` (or `go run ./gen`) regenerates, in
+[wasmer](wasmer):
+
+- `ffi_bindings.go`: the C functions the package calls.
+- `ffi_consts.go`: the C constants it uses.
+- `ffi_opcodes.go`: the `Opcode` constants, from `enum wasmer_parser_operator_t`.
+- `ffi_layout.go`: compile-time checks that every Go mirror of a C struct in `ffi.go` has the
+  size, alignment and field offsets of the C struct on every supported platform, so a layout
+  change fails the build instead of corrupting memory.
+
+To move to another Wasmer release:
+
+```sh
+go run ./gen update v7.7.0
+git diff gen/include   # review the C API changes
+go test ./...
+```
+
+This downloads the release's archives, replaces the embedded libraries and the headers, bumps
+`embedded.Version` and regenerates the bindings. Generating requires `clang`; updating also
+requires `zstd`.
+
+To move the copy of purego in [internal/purego](internal/purego) to another purego commit or
+tag, run `go run ./gen purego <ref>`; see its [README](internal/purego/README.md).
+
+## License
+
+- wasmer-go and this fork - MIT ([LICENSE](LICENSE))
+- purego - Apache-2.0 ([internal/purego/LICENSE](internal/purego/LICENSE))
+- Wasmer shared libraries - MIT ([embedded/LICENSE-wasmer](embedded/LICENSE-wasmer))

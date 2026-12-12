@@ -1,24 +1,22 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
 // ExternKind representation
-type ExternKind C.wasm_externkind_t
+type ExternKind wasm_externkind_t
 
 const (
 	// Represents an extern of kind function.
-	FUNCTION = ExternKind(C.WASM_EXTERN_FUNC)
+	FUNCTION = ExternKind(c_WASM_EXTERN_FUNC)
 
 	// Represents an extern of kind global.
-	GLOBAL = ExternKind(C.WASM_EXTERN_GLOBAL)
+	GLOBAL = ExternKind(c_WASM_EXTERN_GLOBAL)
 
 	// Represents an extern of kind table.
-	TABLE = ExternKind(C.WASM_EXTERN_TABLE)
+	TABLE = ExternKind(c_WASM_EXTERN_TABLE)
 
 	// Represents an extern of kind memory.
-	MEMORY = ExternKind(C.WASM_EXTERN_MEMORY)
+	MEMORY = ExternKind(c_WASM_EXTERN_MEMORY)
 )
 
 // String returns the ExternKind as a string.
@@ -47,7 +45,7 @@ func (self ExternKind) String() string {
 //
 // Specification: https://webassembly.github.io/spec/core/syntax/types.html#external-types
 type ExternType struct {
-	_inner   *C.wasm_externtype_t
+	_inner   *wasm_externtype_t
 	_ownedBy interface{}
 }
 
@@ -55,19 +53,19 @@ type IntoExternType interface {
 	IntoExternType() *ExternType
 }
 
-func newExternType(pointer *C.wasm_externtype_t, ownedBy interface{}) *ExternType {
+func newExternType(pointer *wasm_externtype_t, ownedBy interface{}) *ExternType {
 	externType := &ExternType{_inner: pointer, _ownedBy: ownedBy}
 
 	if ownedBy == nil {
 		runtime.SetFinalizer(externType, func(externType *ExternType) {
-			C.wasm_externtype_delete(externType.inner())
+			wasm_externtype_delete(externType.inner())
 		})
 	}
 
 	return externType
 }
 
-func (self *ExternType) inner() *C.wasm_externtype_t {
+func (self *ExternType) inner() *wasm_externtype_t {
 	return self._inner
 }
 
@@ -85,7 +83,7 @@ func (self *ExternType) ownedBy() interface{} {
 //	extern = global.IntoExtern()
 //	_ = extern.Kind()
 func (self *ExternType) Kind() ExternKind {
-	kind := ExternKind(C.wasm_externtype_kind(self.inner()))
+	kind := ExternKind(wasm_externtype_kind(self.inner()))
 
 	runtime.KeepAlive(self)
 
@@ -101,7 +99,7 @@ func (self *ExternType) Kind() ExternKind {
 //	externType = function.IntoExtern().Type()
 //	_ := externType.IntoFunctionType()
 func (self *ExternType) IntoFunctionType() *FunctionType {
-	pointer := C.wasm_externtype_as_functype_const(self.inner())
+	pointer := wasm_externtype_as_functype_const(self.inner())
 
 	if pointer == nil {
 		return nil
@@ -119,7 +117,7 @@ func (self *ExternType) IntoFunctionType() *FunctionType {
 //	externType = global.IntoExtern().Type()
 //	_ := externType.IntoGlobalType()
 func (self *ExternType) IntoGlobalType() *GlobalType {
-	pointer := C.wasm_externtype_as_globaltype_const(self.inner())
+	pointer := wasm_externtype_as_globaltype_const(self.inner())
 
 	if pointer == nil {
 		return nil
@@ -137,7 +135,7 @@ func (self *ExternType) IntoGlobalType() *GlobalType {
 //	externType = table.IntoExtern().Type()
 //	_ := externType.IntoTableType()
 func (self *ExternType) IntoTableType() *TableType {
-	pointer := C.wasm_externtype_as_tabletype_const(self.inner())
+	pointer := wasm_externtype_as_tabletype_const(self.inner())
 
 	if pointer == nil {
 		return nil
@@ -155,7 +153,7 @@ func (self *ExternType) IntoTableType() *TableType {
 //	externType = memory.IntoExtern().Type()
 //	_ := externType.IntoMemoryType()
 func (self *ExternType) IntoMemoryType() *MemoryType {
-	pointer := C.wasm_externtype_as_memorytype_const(self.inner())
+	pointer := wasm_externtype_as_memorytype_const(self.inner())
 
 	if pointer == nil {
 		return nil

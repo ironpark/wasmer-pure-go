@@ -1,7 +1,7 @@
 version: 2
 
 updates:
-  - package-ecosystem: "cargo"
+  - package-ecosystem: "gomod"
     directory: "/"
     allow:
       - dependency-type: "all"
@@ -9,13 +9,9 @@ updates:
     schedule:
       interval: "weekly"
       day: "sunday"
-    versioning-strategy: "auto"
 
-  - package-ecosystem: "gomod"
+  - package-ecosystem: "github-actions"
     directory: "/"
-    allow:
-      - dependency-type: "all"
-    rebase-strategy: "auto"
     schedule:
       interval: "weekly"
       day: "sunday"

@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/wasmerio/wasmer-go/wasmer"
+	"github.com/ironpark/wasmer-pure-go/wasmer"
 )
 
 func ExampleMemory() {

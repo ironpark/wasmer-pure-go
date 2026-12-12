@@ -1,21 +1,19 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
 import "runtime"
 
 // Target represents a triple + CPU features pairs.
 type Target struct {
-	_inner *C.wasmer_target_t
+	_inner *wasmer_target_t
 }
 
-func newTarget(target *C.wasmer_target_t) *Target {
+func newTarget(target *wasmer_target_t) *Target {
 	self := &Target{
 		_inner: target,
 	}
 
 	runtime.SetFinalizer(self, func(self *Target) {
-		C.wasmer_target_delete(self.inner())
+		wasmer_target_delete(self.inner())
 	})
 
 	return self
@@ -27,26 +25,41 @@ func newTarget(target *C.wasmer_target_t) *Target {
 //	cpuFeatures := NewCpuFeatures()
 //	target := NewTarget(triple, cpuFeatures)
 func NewTarget(triple *Triple, cpuFeatures *CpuFeatures) *Target {
-	return newTarget(C.wasmer_target_new(triple.inner(), cpuFeatures.inner()))
+	mustLoad()
+
+	return newTarget(wasmer_target_new(triple.take(), cpuFeatures.take()))
 }
 
-func (self *Target) inner() *C.wasmer_target_t {
+func (self *Target) inner() *wasmer_target_t {
 	return self._inner
+}
+
+// take transfers the ownership of the C target to the caller: C functions
+// that take a target free it. A target can only be used once.
+func (self *Target) take() *wasmer_target_t {
+	if self._inner == nil {
+		panic("wasmer: the target was already used")
+	}
+	runtime.SetFinalizer(self, nil)
+	inner := self._inner
+	self._inner = nil
+
+	return inner
 }
 
 // Triple with historically such things had three fields, though they have
 // added additional fields over time.
 type Triple struct {
-	_inner *C.wasmer_triple_t
+	_inner *wasmer_triple_t
 }
 
-func newTriple(triple *C.wasmer_triple_t) *Triple {
+func newTriple(triple *wasmer_triple_t) *Triple {
 	self := &Triple{
 		_inner: triple,
 	}
 
 	runtime.SetFinalizer(self, func(self *Triple) {
-		C.wasmer_triple_delete(self.inner())
+		wasmer_triple_delete(self.inner())
 	})
 
 	return self
@@ -57,13 +70,15 @@ func newTriple(triple *C.wasmer_triple_t) *Triple {
 //
 //	triple, err := NewTriple("aarch64-unknown-linux-gnu")
 func NewTriple(triple string) (*Triple, error) {
-	cTripleName := newName(triple)
-	defer C.wasm_name_delete(&cTripleName)
+	mustLoad()
 
-	var cTriple *C.wasmer_triple_t
+	cTripleName := newName(triple)
+	defer wasm_name_delete(&cTripleName)
+
+	var cTriple *wasmer_triple_t
 
 	err := maybeNewErrorFromWasmer(func() bool {
-		cTriple := C.wasmer_triple_new(&cTripleName)
+		cTriple = wasmer_triple_new(&cTripleName)
 
 		return cTriple == nil
 	})
@@ -76,11 +91,26 @@ func NewTriple(triple string) (*Triple, error) {
 
 // NewTripleFromHost creates a new triple from the current host.
 func NewTripleFromHost() *Triple {
-	return newTriple(C.wasmer_triple_new_from_host())
+	mustLoad()
+
+	return newTriple(wasmer_triple_new_from_host())
 }
 
-func (self *Triple) inner() *C.wasmer_triple_t {
+func (self *Triple) inner() *wasmer_triple_t {
 	return self._inner
+}
+
+// take transfers the ownership of the C triple to the caller. A triple can
+// only be used for one target.
+func (self *Triple) take() *wasmer_triple_t {
+	if self._inner == nil {
+		panic("wasmer: the triple was already used")
+	}
+	runtime.SetFinalizer(self, nil)
+	inner := self._inner
+	self._inner = nil
+
+	return inner
 }
 
 // CpuFeatures holds a set of CPU features. They are identified by
@@ -121,16 +151,16 @@ func (self *Triple) inner() *C.wasmer_triple_t {
 //
 // • lzcnt.
 type CpuFeatures struct {
-	_inner *C.wasmer_cpu_features_t
+	_inner *wasmer_cpu_features_t
 }
 
-func newCpuFeatures(cpu_features *C.wasmer_cpu_features_t) *CpuFeatures {
+func newCpuFeatures(cpu_features *wasmer_cpu_features_t) *CpuFeatures {
 	self := &CpuFeatures{
 		_inner: cpu_features,
 	}
 
 	runtime.SetFinalizer(self, func(self *CpuFeatures) {
-		C.wasmer_cpu_features_delete(self.inner())
+		wasmer_cpu_features_delete(self.inner())
 	})
 
 	return self
@@ -139,17 +169,18 @@ func newCpuFeatures(cpu_features *C.wasmer_cpu_features_t) *CpuFeatures {
 // NewCpuFeatures creates a new CpuFeatures, which is a set of CPU
 // features.
 func NewCpuFeatures() *CpuFeatures {
-	return newCpuFeatures(C.wasmer_cpu_features_new())
+	mustLoad()
+
+	return newCpuFeatures(wasmer_cpu_features_new())
 }
 
 // Add adds a new CPU feature to the existing set.
 func (self *CpuFeatures) Add(feature string) error {
 	cFeature := newName(feature)
-	defer C.wasm_name_delete(&cFeature)
+	defer wasm_name_delete(&cFeature)
 
 	err := maybeNewErrorFromWasmer(func() bool {
-		//lint:ignore S1002 simplifying this expression breaks compilation
-		return false == C.wasmer_cpu_features_add(self.inner(), &cFeature)
+		return !wasmer_cpu_features_add(self.inner(), &cFeature)
 	})
 	if err != nil {
 		return err
@@ -158,6 +189,19 @@ func (self *CpuFeatures) Add(feature string) error {
 	return nil
 }
 
-func (self *CpuFeatures) inner() *C.wasmer_cpu_features_t {
+func (self *CpuFeatures) inner() *wasmer_cpu_features_t {
 	return self._inner
+}
+
+// take transfers the ownership of the C CPU features to the caller. CPU
+// features can only be used for one target.
+func (self *CpuFeatures) take() *wasmer_cpu_features_t {
+	if self._inner == nil {
+		panic("wasmer: the CPU features were already used")
+	}
+	runtime.SetFinalizer(self, nil)
+	inner := self._inner
+	self._inner = nil
+
+	return inner
 }

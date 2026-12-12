@@ -1,8 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
-
 import (
 	"runtime"
 )
@@ -13,16 +10,16 @@ import (
 //
 // https://webassembly.github.io/spec/core/syntax/modules.html#globals
 type Global struct {
-	_inner   *C.wasm_global_t
+	_inner   *wasm_global_t
 	_ownedBy interface{}
 }
 
-func newGlobal(pointer *C.wasm_global_t, ownedBy interface{}) *Global {
+func newGlobal(pointer *wasm_global_t, ownedBy interface{}) *Global {
 	global := &Global{_inner: pointer, _ownedBy: ownedBy}
 
 	if ownedBy == nil {
 		runtime.SetFinalizer(global, func(global *Global) {
-			C.wasm_global_delete(global.inner())
+			wasm_global_delete(global.inner())
 		})
 	}
 
@@ -37,7 +34,7 @@ func newGlobal(pointer *C.wasm_global_t, ownedBy interface{}) *Global {
 //	globalType := NewGlobalType(valueType, CONST)
 //	global := NewGlobal(store, globalType, NewValue(42, I32))
 func NewGlobal(store *Store, ty *GlobalType, value Value) *Global {
-	pointer := C.wasm_global_new(
+	pointer := wasm_global_new(
 		store.inner(),
 		ty.inner(),
 		value.inner(),
@@ -46,7 +43,7 @@ func NewGlobal(store *Store, ty *GlobalType, value Value) *Global {
 	return newGlobal(pointer, nil)
 }
 
-func (self *Global) inner() *C.wasm_global_t {
+func (self *Global) inner() *wasm_global_t {
 	return self._inner
 }
 
@@ -63,7 +60,7 @@ func (self *Global) ownedBy() interface{} {
 //	global, _ := instance.Exports.GetGlobal("exported_global")
 //	extern := global.IntoExtern()
 func (self *Global) IntoExtern() *Extern {
-	pointer := C.wasm_global_as_extern(self.inner())
+	pointer := wasm_global_as_extern(self.inner())
 
 	return newExtern(pointer, self.ownedBy())
 }
@@ -73,7 +70,7 @@ func (self *Global) IntoExtern() *Extern {
 //	global, _ := instance.Exports.GetGlobal("exported_global")
 //	ty := global.Type()
 func (self *Global) Type() *GlobalType {
-	ty := C.wasm_global_type(self.inner())
+	ty := wasm_global_type(self.inner())
 
 	runtime.KeepAlive(self)
 
@@ -97,7 +94,7 @@ func (self *Global) Set(value interface{}, kind ValueKind) error {
 		panic(err.Error())
 	}
 
-	C.wasm_global_set(self.inner(), &result)
+	wasm_global_set(self.inner(), &result)
 
 	return nil
 }
@@ -107,9 +104,9 @@ func (self *Global) Set(value interface{}, kind ValueKind) error {
 //	global, _ := instance.Exports.GetGlobal("exported_global")
 //	value, _ := global.Get()
 func (self *Global) Get() (interface{}, error) {
-	var value C.wasm_val_t
+	var value wasm_val_t
 
-	C.wasm_global_get(self.inner(), &value)
+	wasm_global_get(self.inner(), &value)
 
 	return toGoValue(&value), nil
 }

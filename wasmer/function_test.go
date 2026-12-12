@@ -398,24 +398,20 @@ func TestHostFunctionStore(t *testing.T) {
 		},
 	}
 
-	store := hostFunctions{
-		functions: make(map[uint]*hostFunction),
-	}
-	_, err := store.load(0)
-	assert.Error(t, err, "Host function `0` does not exist")
+	var store handleTable[*hostFunction]
+	assert.Nil(t, store.get(0))
 
-	indexA := store.store(f)
-	indexB := store.store(f)
-	indexC := store.store(f)
-	assert.Equal(t, indexA, uint(0))
-	assert.Equal(t, indexB, uint(1))
-	assert.Equal(t, indexC, uint(2))
+	indexA := store.add(f)
+	indexB := store.add(f)
+	indexC := store.add(f)
+	assert.Equal(t, indexA, uintptr(0))
+	assert.Equal(t, indexB, uintptr(1))
+	assert.Equal(t, indexC, uintptr(2))
 
 	store.remove(indexB)
-	_, err = store.load(indexB)
-	assert.Error(t, err, "Host function `1` does not exist")
+	assert.Nil(t, store.get(indexB))
 
-	indexD := store.store(f)
+	indexD := store.add(f)
 	assert.Equal(t, indexD, indexB)
 }
 

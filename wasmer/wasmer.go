@@ -16,31 +16,34 @@
 // compiled code, and then executes it. wasmer is designed to work in
 // various environments and platforms: From nano single-board
 // computers to large and powerful servers, including more exotic
-// ones. To address those requirements, Wasmer provides 2 engines and
-// 3 compilers.
+// ones. To address those requirements, Wasmer provides several
+// compilers, called backends.
 //
-// Succinctly, an engine is responsible to drive the compilation and
-// the execution of a WebAssembly module. By extension, a headless
-// engine can only execute a WebAssembly module, i.e. a module that
-// has previously been compiled, or compiled, serialized and
-// deserialized. By default, the wasmer package comes with 2 headless
-// engines:
+// A headless engine can only execute a WebAssembly module that has
+// previously been compiled, serialized and deserialized: see
+// Module.Serialize and DeserializeModule.
 //
-// • Universal, the compiled machine code lives in memory,
-//
-// • Dylib, the compiled machine code lives in a shared object file
-// (.so, .dylib, or .dll), and is natively executed.
-//
-// The wasmer Go packages comes with 3 compilers:
+// The embedded Wasmer library comes with 2 compilers:
 //
 // • Singlepass: Super fast compilation times, slower execution
 // times. Not prone to JIT-bombs. Ideal for blockchains.
 //
-// • Cranelift: Fast compilation times, fast execution times. Ideal
-// for development.
+// • Cranelift: Fast compilation times, fast execution times. The
+// default.
 //
-// • LLVM: Slow compilation times, very fast execution times (close to
-// native). Ideal for production.
+// A Wasmer library built with LLVM also offers LLVM: slow compilation
+// times, very fast execution times (close to native). Use
+// IsCompilerAvailable to check which compilers the loaded library has.
+//
+// # Loading Wasmer
+//
+// This package calls the Wasmer shared library through purego, without
+// cgo. The library is embedded for darwin/arm64, linux/amd64 and
+// linux/arm64, and extracted to the user cache directory on first use;
+// SetLibraryPath or the WASMER_PURE_GO_LIB environment variable point
+// the package at another one. Constructors load the library on first
+// use and panic if it cannot be loaded: call LoadError first to handle
+// that error instead.
 //
 // # WebAssembly C API standard
 //

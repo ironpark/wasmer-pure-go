@@ -1,8 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
-
 import (
 	"runtime"
 	"unsafe"
@@ -20,22 +17,22 @@ func newErrorWith(message string) *Error {
 }
 
 func _newErrorFromWasmer() *Error {
-	errorLength := C.wasmer_last_error_length()
+	errorLength := wasmer_last_error_length()
 
 	if errorLength == 0 {
 		return newErrorWith("(no error from Wasmer)")
 	}
 
-	errorMessage := make([]C.char, errorLength)
-	errorMessagePointer := (*C.char)(unsafe.Pointer(&errorMessage[0]))
+	errorMessage := make([]byte, errorLength)
+	errorMessagePointer := (*byte)(unsafe.Pointer(&errorMessage[0]))
 
-	errorResult := C.wasmer_last_error_message(errorMessagePointer, errorLength)
+	errorResult := wasmer_last_error_message(errorMessagePointer, errorLength)
 
 	if errorResult == -1 {
 		return newErrorWith("(failed to read last error from Wasmer)")
 	}
 
-	return newErrorWith(C.GoStringN(errorMessagePointer, errorLength-1))
+	return newErrorWith(goStringN(errorMessagePointer, errorLength-1))
 }
 
 func maybeNewErrorFromWasmer(block func() bool) *Error {
@@ -65,7 +62,7 @@ type TrapError struct {
 	trace   []*Frame
 }
 
-func newErrorFromTrap(pointer *C.wasm_trap_t) *TrapError {
+func newErrorFromTrap(pointer *wasm_trap_t) *TrapError {
 	trap := newTrapFromPointer(pointer, nil)
 
 	return &TrapError{

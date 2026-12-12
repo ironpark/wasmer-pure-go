@@ -1,7 +1,7 @@
 package wasmer
 
 import (
-	"io/ioutil"
+	"os"
 	"path"
 	"runtime"
 	"testing"
@@ -12,7 +12,7 @@ import (
 func testGetBytes(moduleFileName string) []byte {
 	_, filename, _, _ := runtime.Caller(0)
 	modulePath := path.Join(path.Dir(filename), "testdata", moduleFileName)
-	bytes, _ := ioutil.ReadFile(modulePath)
+	bytes, _ := os.ReadFile(modulePath)
 
 	return bytes
 }

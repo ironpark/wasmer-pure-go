@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        platform: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./... -race -count=1
+      - name: Test without cgo
+        run: go test ./... -count=1
+        env:
+          CGO_ENABLED: '0'
+      - name: Test the WASI example
+        working-directory: examples/wasi
+        run: go run .
+        env:
+          CGO_ENABLED: '0'
+
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check generated files are up to date
+        run: |
+          go run ./gen
+          git diff --exit-code -- wasmer
+          test -z "$(git status --porcelain -- wasmer)"
+      - name: Check internal/purego is purego with its patches
+        run: |
+          go run ./gen purego "$(cut -d' ' -f2 internal/purego/UPSTREAM)"
+          git diff --exit-code -- internal/purego
+          test -z "$(git status --porcelain -- internal/purego)"
+      - name: Check every supported target builds
+        run: |
+          for t in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go vet ./... || exit 1
+          done
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # internal/purego is a copy of purego, and sdk/internal/wasmer_sdk_uniffi is
+      # generated.
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest $(go list ./... | grep -v '/internal/purego\|/sdk/internal/wasmer_sdk_uniffi')
+      - name: Gofumpt
+        run: |
+          out=$(go run mvdan.cc/gofumpt@latest -l $(git ls-files '*.go' | grep -v '^internal/purego/\|^_tools/' | xargs grep -L '^// Code generated .* DO NOT EDIT\.$'))
+          test -z "$out" || { echo "$out"; exit 1; }

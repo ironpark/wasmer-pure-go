@@ -1,8 +1,5 @@
 package wasmer
 
-// #include <wasmer.h>
-import "C"
-
 import (
 	"fmt"
 	"runtime"
@@ -12,14 +9,14 @@ import (
 // Exports is a special kind of map that allows easily unwrapping the
 // types of instances.
 type Exports struct {
-	_inner   C.wasm_extern_vec_t
+	_inner   wasm_extern_vec_t
 	exports  map[string]*Extern
-	instance *C.wasm_instance_t
+	instance *wasm_instance_t
 }
 
-func newExports(instance *C.wasm_instance_t, module *Module) *Exports {
+func newExports(instance *wasm_instance_t, module *Module) *Exports {
 	self := &Exports{}
-	C.wasm_instance_exports(instance, &self._inner)
+	wasm_instance_exports(instance, &self._inner)
 
 	runtime.SetFinalizer(self, func(self *Exports) {
 		self.Close()
@@ -30,12 +27,12 @@ func newExports(instance *C.wasm_instance_t, module *Module) *Exports {
 	firstExport := unsafe.Pointer(self.inner().data)
 	sizeOfExportPointer := unsafe.Sizeof(firstExport)
 
-	var currentExportPointer *C.wasm_extern_t
+	var currentExportPointer *wasm_extern_t
 
 	moduleExports := module.Exports()
 
 	for nth := 0; nth < numberOfExports; nth++ {
-		currentExportPointer = *(**C.wasm_extern_t)(unsafe.Pointer(uintptr(firstExport) + uintptr(nth)*sizeOfExportPointer))
+		currentExportPointer = *(**wasm_extern_t)(unsafe.Pointer(uintptr(firstExport) + uintptr(nth)*sizeOfExportPointer))
 		export := newExtern(currentExportPointer, self)
 		exports[moduleExports[nth].Name()] = export
 	}
@@ -46,7 +43,7 @@ func newExports(instance *C.wasm_instance_t, module *Module) *Exports {
 	return self
 }
 
-func (self *Exports) inner() *C.wasm_extern_vec_t {
+func (self *Exports) inner() *wasm_extern_vec_t {
 	return &self._inner
 }
 
@@ -177,13 +174,13 @@ func (self *Exports) GetMemory(name string) (*Memory, error) {
 // GetWasiStartFunction is similar to GetFunction("_start"). It saves
 // you the cost of knowing the name of the WASI start function.
 func (self *Exports) GetWasiStartFunction() (NativeFunction, error) {
-	start := C.wasi_get_start_function(self.instance)
+	start := wasi_get_start_function(self.instance)
 
 	if start == nil {
 		return nil, newErrorWith("WASI start function was not found")
 	}
 
-	return newFunction(start, nil, nil).Native(), nil
+	return newFunction(start, nil).Native(), nil
 }
 
 // Close the Exports
@@ -198,5 +195,5 @@ func (self *Exports) Close() {
 		delete(self.exports, extern)
 	}
 
-	C.wasm_extern_vec_delete(&self._inner)
+	wasm_extern_vec_delete(&self._inner)
 }

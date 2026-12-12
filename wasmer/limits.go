@@ -1,17 +1,11 @@
 package wasmer
 
-// #include <wasmer.h>
-//
-// uint32_t to_limit_max_unbound() {
-//     return wasm_limits_max_default;
-// }
-import "C"
 import "runtime"
 
 // LimitMaxUnbound returns the value used to represent an unbound
 // limit, i.e. when a limit only has a min but not a max. See Limit.
 func LimitMaxUnbound() uint32 {
-	return uint32(C.to_limit_max_unbound())
+	return 0xffffffff // wasm_limits_max_default
 }
 
 // Limits classify the size range of resizeable storage associated
@@ -21,10 +15,10 @@ func LimitMaxUnbound() uint32 {
 //
 // Specification: https://webassembly.github.io/spec/core/syntax/types.html#limits
 type Limits struct {
-	_inner C.wasm_limits_t
+	_inner wasm_limits_t
 }
 
-func newLimits(pointer *C.wasm_limits_t, ownedBy interface{}) *Limits {
+func newLimits(pointer *wasm_limits_t, ownedBy interface{}) *Limits {
 	limits, err := NewLimits(uint32(pointer.min), uint32(pointer.max))
 	if err != nil {
 		return nil
@@ -44,19 +38,21 @@ func newLimits(pointer *C.wasm_limits_t, ownedBy interface{}) *Limits {
 //
 // Note: You cannot Memory.Grow the Memory beyond the maximum defined here.
 func NewLimits(minimum uint32, maximum uint32) (*Limits, error) {
+	mustLoad()
+
 	if minimum > maximum {
 		return nil, newErrorWith("The minimum limit is greater than the maximum one")
 	}
 
 	return &Limits{
-		_inner: C.wasm_limits_t{
-			min: C.uint32_t(minimum),
-			max: C.uint32_t(maximum),
+		_inner: wasm_limits_t{
+			min: uint32(minimum),
+			max: uint32(maximum),
 		},
 	}, nil
 }
 
-func (self *Limits) inner() *C.wasm_limits_t {
+func (self *Limits) inner() *wasm_limits_t {
 	return &self._inner
 }
 
