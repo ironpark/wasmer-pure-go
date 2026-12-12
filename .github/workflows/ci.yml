@@ -21,7 +21,9 @@ jobs:
         if: runner.os != 'Windows'
         run: go test ./... -race -count=1
       - name: Test without cgo
-        run: go test ./... -count=1
+        # V8, the backend on Windows, words trap messages differently from
+        # what ExampleError prints.
+        run: go test ./... -count=1 ${{ runner.os == 'Windows' && '-skip ExampleError' || '' }}
         env:
           CGO_ENABLED: '0'
       - name: Test the WASI example

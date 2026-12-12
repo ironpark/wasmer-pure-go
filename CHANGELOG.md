@@ -24,7 +24,7 @@ wasmer-pure-go, a fork of wasmer-go as `github.com/ironpark/wasmer-pure-go/wasme
 ### Changed
 
 * Call the Wasmer C API through purego instead of cgo: the package builds with `CGO_ENABLED=0`.
-* Update the underlying runtime from Wasmer 2.0.0-rc2 to Wasmer 7.6.0. The library is embedded for darwin/arm64, linux/amd64 and linux/arm64, and extracted to the user cache directory on first use.
+* Update the underlying runtime from Wasmer 2.0.0-rc2 to Wasmer 7.6.0. The library is embedded for darwin/arm64, linux/amd64, linux/arm64 and windows/amd64, and extracted to the user cache directory on first use.
 * Wasmer has a single engine: the Dylib engine's `DYLIB`, `NATIVE`, `Config.UseDylibEngine`, `UseNativeEngine`, `NewDylibEngine` and `NewNativeEngine` are removed.
 * A `WasiEnvironment` creates its Wasmer environment in its first `GenerateImportObject` call, for that store.
 * `AnyRef` is `externref`. The text format no longer accepts `anyfunc`.
@@ -32,7 +32,9 @@ wasmer-pure-go, a fork of wasmer-go as `github.com/ironpark/wasmer-pure-go/wasme
 ### Added
 
 * `LoadError`, `LibraryPath`, `SetLibraryPath`, `ErrLibraryLoaded` and `LibraryPathEnv`, to load the library.
-* `HEADLESS`, `Config.UseBackend`, `Features`, `Config.UseFeatures`, `Config.CanonicalizeNaNs` and `ExternRef`.
+* `HEADLESS`, `V8`, `Config.UseBackend`, `Features`, `Config.UseFeatures`, `Config.CanonicalizeNaNs` and `ExternRef`.
+* Windows support, with a windows/amd64 library built with Wasmer's V8 backend: Wasmer's compilers don't support Windows since Wasmer 7.3. It has no metering middleware, and the package calls it from a single OS thread, as V8 requires.
+* `IsMeteringAvailable`. A library without the metering middleware or NaN canonicalization loads, and their functions panic.
 
 ### Fixed
 

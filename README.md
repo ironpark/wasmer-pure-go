@@ -81,18 +81,34 @@ zstd-compressed, for these platforms:
 |---|---|---|
 | darwin | | ✓ |
 | linux (glibc) | ✓ | ✓ |
-| windows | | |
+| windows | ✓ (V8) | |
 
-Wasmer no longer publishes a library for Intel Macs, and its Windows libraries are headless:
-they run precompiled modules but cannot compile. On those platforms, use a library of your
-own, as below.
+Wasmer no longer publishes a library for Intel Macs: there, use a library of your own, as
+below.
+
+#### Windows
+
+Since Wasmer 7.3 Wasmer's compilers (Cranelift, Singlepass, LLVM) don't support Windows, and
+Wasmer releases only headless Windows libraries, which run precompiled modules but cannot
+compile. The windows/amd64 library embedded here is built instead with Wasmer's **V8** backend
+by [`.github/workflows/libraries.yml`](.github/workflows/libraries.yml) and published as the
+[`lib-wasmer-v7.6.0`](https://github.com/ironpark/wasmer-pure-go/releases/tag/lib-wasmer-v7.6.0)
+release. Compared with the other platforms:
+
+- There is no metering middleware (`IsMeteringAvailable` reports false, and
+  `PushMeteringMiddleware` panics) and no `Config.CanonicalizeNaNs`.
+- A V8 store may only be used from the OS thread that created it, so the package calls Wasmer
+  on one OS thread of its own: calls from other goroutines wait for it. Use of Wasmer is
+  therefore serialized across goroutines, and a host function must not wait on another
+  goroutine that uses Wasmer.
+- Trap messages are worded by V8: `divide by zero` rather than `integer divide by zero`.
 
 On first use the library is extracted to `<user cache dir>/wasmer-pure-go/<version>-<digest>/`
 (see [`os.UserCacheDir`](https://pkg.go.dev/os#UserCacheDir); the system temp directory if
 that isn't writable) and reused from there by later runs. Extraction is atomic, so concurrent
 processes are safe. `wasmer.LibraryPath()` returns the path that was loaded.
 
-Only the library for the target platform is embedded, which adds about 11MB to a binary.
+Only the library for the target platform is embedded, which adds about 11MB to a binary (18MB on Windows).
 
 ### Without the embedded library
 
