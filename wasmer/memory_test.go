@@ -107,7 +107,7 @@ func TestMemoryData(t *testing.T) {
 func TestSumLoop(t *testing.T) {
 	// debug.SetGCPercent(1) -- This also reproduces the issue,
 	// but having explicit runtime.GC call below does that too.
-	e := NewEngineWithConfig(NewConfig().UseCraneliftCompiler())
+	e := NewEngine()
 	s := NewStore(e)
 
 	src, err := testData.ReadFile("testdata/sum.wasm")

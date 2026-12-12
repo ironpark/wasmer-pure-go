@@ -1,6 +1,7 @@
 package wasmer
 
 import (
+	"regexp"
 	"runtime"
 	"unsafe"
 )
@@ -83,8 +84,13 @@ func (self *Trap) Message() string {
 	goBytes := goBytes(unsafe.Pointer(bytes.data), int(bytes.size)-1)
 	wasm_byte_vec_delete(&bytes)
 
-	return string(goBytes)
+	return v8TrapPrefix.ReplaceAllString(string(goBytes), "")
 }
+
+// v8TrapPrefix matches what Wasmer's V8 backend puts before the message of a
+// trap, as in "wasm-c-api trap: Uncaught RuntimeError: unreachable", which
+// other backends report as "unreachable".
+var v8TrapPrefix = regexp.MustCompile(`^wasm-c-api trap: (Uncaught \w+: )?`)
 
 // Origin returns the top frame of WebAssembly stack responsible for
 // this trap.

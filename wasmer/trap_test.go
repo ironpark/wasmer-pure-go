@@ -18,3 +18,14 @@ func TestTrap(t *testing.T) {
 	assert.NotNil(t, trap.Trace())
 	assert.Len(t, trap.Trace().frames, 0)
 }
+
+func TestV8TrapPrefix(t *testing.T) {
+	for in, want := range map[string]string{
+		"wasm-c-api trap: Uncaught RuntimeError: unreachable": "unreachable",
+		"wasm-c-api trap: Uncaught Error: oops":               "oops",
+		"wasm-c-api trap: divide by zero":                     "divide by zero",
+		"unreachable":                                          "unreachable",
+	} {
+		assert.Equal(t, want, v8TrapPrefix.ReplaceAllString(in, ""))
+	}
+}
