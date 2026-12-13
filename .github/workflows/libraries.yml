@@ -67,7 +67,7 @@ jobs:
         env:
           CGO_ENABLED: '0'
           WASMER_PURE_GO_LIB: ${{ github.workspace }}/dist/lib/wasmer.dll
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wasmer-windows-amd64-v8
           path: wasmer-windows-amd64-v8.tar.gz
